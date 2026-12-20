@@ -1,0 +1,38 @@
+{
+  "name": "doc-rag",
+  "version": "0.1.0",
+  "private": true,
+  "description": "本地文档检索与 RAG 问答系统（Next.js + TypeScript + SQLite）",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "dev": "next dev",
+    "build": "next build",
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "e2e": "tsx scripts/e2e.ts",
+    "reindex": "tsx scripts/reindex.ts"
+  },
+  "dependencies": {
+    "cheerio": "^1.2.0",
+    "gpt-tokenizer": "^4.1.2",
+    "jszip": "^3.10.2",
+    "mammoth": "^1.13.1",
+    "next": "16.5.3",
+    "pdf-parse": "^2.4.5",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "zod": "^4.1.2"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.4",
+    "@types/react-dom": "^19.3.0",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}

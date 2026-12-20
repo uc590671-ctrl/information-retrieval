@@ -1,0 +1,29 @@
+{
+  "createdAt": "2026-12-19T08:36:52.795Z",
+  "kbId": "kb_3a28320b5372400190b38b61425cadff",
+  "kbName": "产品手册",
+  "chunks": 41,
+  "perChunk": 8,
+  "llmModel": "deepseek-flash",
+  "synthetic": 328,
+  "naturalFaq": 46,
+  "quoteMatch": {
+    "exact": 374,
+    "loose": 0
+  },
+  "styleCounts": {
+    "factoid": 82,
+    "advice": 82,
+    "scenario": 82,
+    "paraphrase": 82,
+    "natural": 46
+  },
+  "goldSizeCounts": {
+    "1": 60,
+    "2": 134,
+    "3": 116,
+    "4": 50,
+    "5": 14
+  },
+  "output": "experiments/retrieval-eval-2026-12-19/questions.jsonl"
+}

@@ -1,0 +1,29 @@
+# dependencies
+node_modules/
+
+# next
+.next/
+out/
+next-env.d.ts
+
+# runtime data (SQLite database, uploaded files, logs)
+data/
+*.log
+
+# local embedding model and service (large, machine-specific)
+local-embedding/
+
+# local env
+.env
+.env.local
+.env.*.local
+
+# test artefacts
+coverage/
+.vitest/
+*.tsbuildinfo
+__pycache__/
+*.pyc
+
+# macOS Finder
+.DS_Store
