@@ -3,8 +3,9 @@
  * 1. trackGlassGlint：追踪指针位置，在玻璃边缘投射动态焦散高光
  * 2. LiquidDropletNav：物理弹簧驱动的液态玻璃分段导航栏（实时速度耦合拉伸 + 柔光尾迹 + 支持点击与滑动拖拽）
  * 3. LiquidToggle：物理弹簧驱动的液态玻璃水滴开关（按压蓄力拉伸 + 速度形变 + 无缝打断）
- * 4. LiquidTabIndicator：侧边栏/标签栏液态玻璃滑动指示器（自适应纵向与横向布局）
- * 5. LiquidGlassOrb：棱镜液态玻璃球体装饰/按钮核心（色散金属亮边 + 内部缓慢流动反光）
+ * 4. LiquidSlider：物理弹簧驱动的液态玻璃滑块（凹槽烟熏玻璃轨道 + 流光液柱 + 按压透明折射透镜胶囊）
+ * 5. LiquidTabIndicator：侧边栏/标签栏液态玻璃滑动指示器（自适应纵向与横向布局）
+ * 6. LiquidGlassOrb：棱镜液态玻璃球体装饰/按钮核心（色散金属亮边 + 内部缓慢流动反光）
  */
 
 "use client";
@@ -754,7 +755,293 @@ export function LiquidToggle({
 }
 
 /* ============================================================
-   3. LiquidTabIndicator — 通用弹簧滑动高亮指示器（纵向/横向自适应）
+   3. LiquidSlider — 液态玻璃物理弹簧滑块
+   ============================================================ */
+
+const SLIDER_POS_SPRING: SpringConfig = {
+  stiffness: 460,
+  damping: 35,
+  precision: 0.0003,
+};
+
+const SLIDER_DRAG_SPRING: SpringConfig = {
+  stiffness: 880,
+  damping: 46,
+  precision: 0.0003,
+};
+
+const SLIDER_PRESS_SPRING: SpringConfig = {
+  stiffness: 520,
+  damping: 32,
+  precision: 0.001,
+};
+
+function clampRatio(value: number, min: number, max: number): number {
+  if (!Number.isFinite(value) || max <= min) return 0;
+  return Math.min(1, Math.max(0, (value - min) / (max - min)));
+}
+
+export function LiquidSlider({
+  id,
+  value,
+  min,
+  max,
+  step = 1,
+  disabled = false,
+  ariaLabel,
+  className = "",
+  onChange,
+}: {
+  id?: string;
+  value: number;
+  min: number;
+  max: number;
+  step?: number;
+  disabled?: boolean;
+  ariaLabel?: string;
+  className?: string;
+  onChange: (next: number) => void;
+}) {
+  const clampedValue = Number.isFinite(value)
+    ? Math.min(max, Math.max(min, value))
+    : min;
+  const targetRatio = clampRatio(clampedValue, min, max);
+
+  const [initialFillStyle] = useState<CSSProperties>(() => ({
+    width: `calc(var(--ls-thumb-half) + (100% - var(--ls-thumb-w)) * ${targetRatio})`,
+    opacity: targetRatio <= 0.002 ? 0 : 1,
+  }));
+  const [initialAnchorStyle] = useState<CSSProperties>(() => ({
+    left: `${(targetRatio * 100).toFixed(3)}%`,
+  }));
+  const [initialHaloStyle] = useState<CSSProperties>(() => ({
+    width: `calc(var(--ls-thumb-half) + (100% - var(--ls-thumb-w)) * ${targetRatio})`,
+    opacity: targetRatio <= 0.002 ? 0 : 1,
+  }));
+
+  const fillRef = useRef<HTMLSpanElement | null>(null);
+  const haloRef = useRef<HTMLSpanElement | null>(null);
+  const anchorRef = useRef<HTMLSpanElement | null>(null);
+  const thumbRef = useRef<HTMLSpanElement | null>(null);
+  const specularRef = useRef<HTMLSpanElement | null>(null);
+
+  const posRef = useRef<SpringState>({ value: targetRatio, velocity: 0 });
+  const pressRef = useRef<SpringState>({ value: 0, velocity: 0 });
+  const targetRatioRef = useRef<number>(targetRatio);
+  const pressTargetRef = useRef<number>(0);
+  const isDraggingRef = useRef<boolean>(false);
+
+  const rafIdRef = useRef<number | null>(null);
+  const lastFrameRef = useRef<number>(0);
+
+  const [isActiveUi, setIsActiveUi] = useState(false);
+
+  const applyFrame = useCallback(() => {
+    const pos = posRef.current;
+    const press = pressRef.current;
+
+    const p = Math.min(1, Math.max(0, pos.value));
+    const v = pos.velocity;
+    const vNorm = Math.tanh(Math.abs(v) / 6.2);
+    const pressAmt = Math.max(0, press.value);
+
+    const widthExpr = `calc(var(--ls-thumb-half) + (100% - var(--ls-thumb-w)) * ${p.toFixed(5)})`;
+    // 当值为 0% 时平滑隐去极短端头，避免透明透镜下露出多余液柱
+    const fillAlpha = Math.min(1, p / 0.018);
+
+    const fillEl = fillRef.current;
+    if (fillEl) {
+      fillEl.style.width = widthExpr;
+      fillEl.style.opacity = fillAlpha.toFixed(3);
+    }
+
+    const haloEl = haloRef.current;
+    if (haloEl) {
+      haloEl.style.width = widthExpr;
+      haloEl.style.opacity = fillAlpha.toFixed(3);
+    }
+
+    const anchorEl = anchorRef.current;
+    if (anchorEl) {
+      anchorEl.style.left = `${(p * 100).toFixed(3)}%`;
+    }
+
+    // 按压时膨胀为透明折射透镜，高速滑动时沿运动方向微拉伸
+    const sx = 1 + pressAmt * 0.16 + vNorm * 0.14;
+    const sy = 1 + pressAmt * 0.12 - vNorm * 0.06;
+
+    const thumbEl = thumbRef.current;
+    if (thumbEl) {
+      thumbEl.style.transform = `translate3d(-50%, -50%, 0) scale(${sx.toFixed(4)}, ${sy.toFixed(4)})`;
+    }
+
+    const specularEl = specularRef.current;
+    if (specularEl) {
+      const shiftX = Math.tanh(v / 5.2) * 18;
+      const specScaleX = 1 + vNorm * 0.12;
+      specularEl.style.transform = `translate3d(${shiftX.toFixed(2)}%, 0, 0) scaleX(${specScaleX.toFixed(4)})`;
+    }
+  }, []);
+
+  const stopLoop = useCallback(() => {
+    if (rafIdRef.current !== null) {
+      window.cancelAnimationFrame(rafIdRef.current);
+      rafIdRef.current = null;
+    }
+  }, []);
+
+  const startLoop = useCallback(() => {
+    if (typeof window === "undefined") return;
+    if (rafIdRef.current !== null) return;
+    lastFrameRef.current = performance.now();
+
+    const tick = (now: number) => {
+      const dt = (now - lastFrameRef.current) / 1000;
+      lastFrameRef.current = now;
+
+      const posCfg = isDraggingRef.current ? SLIDER_DRAG_SPRING : SLIDER_POS_SPRING;
+      const posSettled = stepSpring(posRef.current, targetRatioRef.current, dt, posCfg);
+      const pressSettled = stepSpring(
+        pressRef.current,
+        pressTargetRef.current,
+        dt,
+        SLIDER_PRESS_SPRING,
+      );
+
+      applyFrame();
+
+      if (!isDraggingRef.current && posSettled && pressSettled) {
+        rafIdRef.current = null;
+        return;
+      }
+
+      rafIdRef.current = window.requestAnimationFrame(tick);
+    };
+
+    rafIdRef.current = window.requestAnimationFrame(tick);
+  }, [applyFrame]);
+
+  useEffect(() => {
+    targetRatioRef.current = targetRatio;
+    if (prefersReducedMotion()) {
+      stopLoop();
+      posRef.current.value = targetRatio;
+      posRef.current.velocity = 0;
+      pressRef.current.value = 0;
+      pressRef.current.velocity = 0;
+      applyFrame();
+      return;
+    }
+    startLoop();
+  }, [targetRatio, applyFrame, startLoop, stopLoop]);
+
+  useLayoutEffect(() => {
+    applyFrame();
+  }, [applyFrame]);
+
+  useEffect(() => {
+    return () => {
+      stopLoop();
+    };
+  }, [stopLoop]);
+
+  const endPress = useCallback(() => {
+    if (!isDraggingRef.current && pressTargetRef.current === 0) return;
+    isDraggingRef.current = false;
+    pressTargetRef.current = 0;
+    setIsActiveUi(false);
+    if (prefersReducedMotion()) {
+      pressRef.current.value = 0;
+      pressRef.current.velocity = 0;
+      applyFrame();
+    } else {
+      startLoop();
+    }
+  }, [applyFrame, startLoop]);
+
+  // 防止指针拖出控件区域后释放导致按压态残留
+  useEffect(() => {
+    if (!isActiveUi) return;
+    const handleGlobalUp = () => endPress();
+    window.addEventListener("pointerup", handleGlobalUp);
+    window.addEventListener("pointercancel", handleGlobalUp);
+    return () => {
+      window.removeEventListener("pointerup", handleGlobalUp);
+      window.removeEventListener("pointercancel", handleGlobalUp);
+    };
+  }, [isActiveUi, endPress]);
+
+  function beginPress(event: PointerEvent<HTMLInputElement>) {
+    if (disabled || event.button !== 0) return;
+    isDraggingRef.current = true;
+    pressTargetRef.current = 1;
+    setIsActiveUi(true);
+    if (!prefersReducedMotion()) {
+      startLoop();
+    }
+  }
+
+  return (
+    <div
+      className={`liquid-slider ${isActiveUi ? "is-active" : ""} ${disabled ? "is-disabled" : ""} ${className}`.trim()}
+      onPointerMove={trackGlassGlint}
+    >
+      {/* 轨道下方柔和环境溢光（不受轨道 overflow 裁剪） */}
+      <span className="liquid-slider__halo-wrap" aria-hidden="true">
+        <span
+          ref={haloRef}
+          className="liquid-slider__halo"
+          style={initialHaloStyle}
+        />
+      </span>
+
+      {/* 凹槽烟熏玻璃轨道 + 流光液柱 */}
+      <span className="liquid-slider__track" aria-hidden="true">
+        <span className="liquid-slider__glint" />
+        <span
+          ref={fillRef}
+          className="liquid-slider__fill"
+          style={initialFillStyle}
+        />
+      </span>
+
+      {/* 液态玻璃折射胶囊滑块（严格对齐原生滑块中心行程） */}
+      <span className="liquid-slider__rail" aria-hidden="true">
+        <span
+          ref={anchorRef}
+          className="liquid-slider__thumb-anchor"
+          style={initialAnchorStyle}
+        >
+          <span ref={thumbRef} className="liquid-slider__thumb">
+            <span ref={specularRef} className="liquid-slider__specular" />
+            <span className="liquid-slider__rim-bottom" />
+          </span>
+        </span>
+      </span>
+
+      {/* 原生 range 输入层：保留完整无障碍、键盘方向键与精准指针映射 */}
+      <input
+        id={id}
+        type="range"
+        className="liquid-slider__input"
+        min={min}
+        max={max}
+        step={step}
+        value={clampedValue}
+        disabled={disabled}
+        aria-label={ariaLabel}
+        onPointerDown={beginPress}
+        onPointerUp={endPress}
+        onPointerCancel={endPress}
+        onBlur={endPress}
+        onChange={(event) => onChange(Number(event.target.value))}
+      />
+    </div>
+  );
+}
+
+/* ============================================================
+   4. LiquidTabIndicator — 通用弹簧滑动高亮指示器（纵向/横向自适应）
    ============================================================ */
 
 const TAB_INDICATOR_SPRING: SpringConfig = {

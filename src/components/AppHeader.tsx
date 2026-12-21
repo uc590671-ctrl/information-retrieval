@@ -8,7 +8,6 @@ import { getMessages, type AppLanguage } from "./i18n";
 import {
   AlertTriangleIcon,
   ComposeIcon,
-  FolderIcon,
   PanelLeftIcon,
   SparklesIcon,
   XIcon,
@@ -19,31 +18,26 @@ export interface AppHeaderProps {
   onOpenSettings?: () => void;
   sidebarOpen?: boolean;
   onToggleSidebar?: () => void;
-  onOpenDocs?: () => void;
   onNewConversation?: () => void;
   hasSelectedKb?: boolean;
   kbName?: string | null;
-  docsCount?: number;
-  docsProcessing?: number;
   language?: AppLanguage;
 }
 
 export default function AppHeader({
   sidebarOpen = true,
   onToggleSidebar,
-  onOpenDocs,
   onNewConversation,
   hasSelectedKb = false,
   kbName,
-  docsCount = 0,
-  docsProcessing = 0,
   language = "zh-CN",
 }: AppHeaderProps) {
   const ui = getMessages(language).app;
+  if (sidebarOpen) return null;
   return (
     <header className="canvas-topbar" aria-label="工作区快捷栏">
       <div className="canvas-topbar__left">
-        {!sidebarOpen && onToggleSidebar ? (
+        {onToggleSidebar ? (
           <button
             type="button"
             className="float-icon-pill"
@@ -55,7 +49,7 @@ export default function AppHeader({
           </button>
         ) : null}
 
-        {!sidebarOpen && hasSelectedKb && onNewConversation ? (
+        {hasSelectedKb && onNewConversation ? (
           <button
             type="button"
             className="float-icon-pill"
@@ -67,27 +61,7 @@ export default function AppHeader({
           </button>
         ) : null}
 
-        {kbName && !sidebarOpen ? (
-          <span className="topbar-kb-label">{kbName}</span>
-        ) : null}
-      </div>
-
-      <div className="canvas-topbar__right">
-        {hasSelectedKb && onOpenDocs ? (
-          <button
-            type="button"
-            className="float-pill"
-            onClick={onOpenDocs}
-            title={ui.openDocsTooltip}
-          >
-            <FolderIcon />
-            <span>{ui.docs}</span>
-            <span className="float-pill__badge">
-              {docsProcessing > 0 ? <span className="mini-pulse" aria-hidden="true" /> : null}
-              {docsCount}
-            </span>
-          </button>
-        ) : null}
+        {kbName ? <span className="topbar-kb-label">{kbName}</span> : null}
       </div>
     </header>
   );

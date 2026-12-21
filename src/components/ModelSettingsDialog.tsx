@@ -11,7 +11,6 @@ import {
   useId,
   useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
   type MouseEvent as ReactMouseEvent,
   type ReactNode,
@@ -53,6 +52,7 @@ import {
 } from "./icons";
 import {
   LiquidDropletNav,
+  LiquidSlider,
   LiquidTabIndicator,
   LiquidToggle,
   trackGlassGlint,
@@ -176,7 +176,6 @@ function RangeNumberRow({
   disabled?: boolean;
   onChange: (next: number) => void;
 }) {
-  const pct = max > min ? ((value - min) / (max - min)) * 100 : 0;
   return (
     <div className="budget-row">
       <div className="budget-row__head">
@@ -204,17 +203,14 @@ function RangeNumberRow({
           {unit ? <span className="budget-row__unit">{unit}</span> : null}
         </div>
       </div>
-      <input
-        type="range"
-        className="range"
+      <LiquidSlider
         min={min}
         max={max}
         step={step}
         value={Math.min(max, Math.max(min, value))}
         disabled={disabled}
-        aria-label={label}
-        style={{ "--pct": `${Math.min(100, Math.max(0, pct))}%` } as CSSProperties}
-        onChange={(event) => onChange(Number(event.target.value))}
+        ariaLabel={label}
+        onChange={onChange}
       />
     </div>
   );
@@ -654,10 +650,6 @@ export default function ModelSettingsDialog({
     if (event.target === event.currentTarget) requestClose();
   }
 
-  const opacityPct = appearance.glassOpacity;
-  const blurPct = (appearance.glassBlur / 48) * 100;
-  const borderPct = appearance.glassBorderOpacity;
-  const speedPct = (appearance.oceanSpeed / 200) * 100;
   const activeBackdropVariant = getActiveBackdropVariant(appearance);
 
   const activePresetId = (Object.keys(GLASS_PRESETS) as GlassPresetId[]).find((presetId) => {
@@ -1501,18 +1493,13 @@ export default function ModelSettingsDialog({
                             : `${appearance.oceanSpeed}%`}
                         </span>
                       </div>
-                      <input
+                      <LiquidSlider
                         id="ocean-speed-range"
-                        type="range"
-                        className="range"
                         min={0}
                         max={200}
                         step={5}
                         value={appearance.oceanSpeed}
-                        style={{ "--pct": `${speedPct}%` } as CSSProperties}
-                        onChange={(event) =>
-                          onAppearanceChange({ oceanSpeed: Number(event.target.value) })
-                        }
+                        onChange={(oceanSpeed) => onAppearanceChange({ oceanSpeed })}
                       />
                       <div className="appearance-scale">
                         <span>{t.appearance.scalePaused}</span>
@@ -1580,17 +1567,14 @@ export default function ModelSettingsDialog({
                         </label>
                         <span className="appearance-value">{appearance.glassOpacity}%</span>
                       </div>
-                      <input
+                      <LiquidSlider
                         id="glass-opacity-range"
-                        type="range"
-                        className="range"
                         min={0}
                         max={100}
                         step={1}
                         value={appearance.glassOpacity}
-                        style={{ "--pct": `${opacityPct}%` } as CSSProperties}
-                        onChange={(event) =>
-                          onAppearanceChange(buildSyncedOpacityPatch(Number(event.target.value)))
+                        onChange={(next) =>
+                          onAppearanceChange(buildSyncedOpacityPatch(next))
                         }
                       />
                       <div className="appearance-scale">
@@ -1678,7 +1662,6 @@ export default function ModelSettingsDialog({
                         },
                       ] as const
                     ).map((item) => {
-                      const pct = ((item.value - item.min) / (item.max - item.min)) * 100;
                       return (
                         <div key={item.key} className="opacity-area-card">
                           <div className="appearance-slider-row__head">
@@ -1687,17 +1670,14 @@ export default function ModelSettingsDialog({
                             </label>
                             <span className="appearance-value">{item.value}%</span>
                           </div>
-                          <input
+                          <LiquidSlider
                             id={item.id}
-                            type="range"
-                            className="range"
                             min={item.min}
                             max={item.max}
                             step={1}
                             value={item.value}
-                            style={{ "--pct": `${Math.min(100, Math.max(0, pct))}%` } as CSSProperties}
-                            onChange={(event) =>
-                              onAppearanceChange({ [item.key]: Number(event.target.value) })
+                            onChange={(next) =>
+                              onAppearanceChange({ [item.key]: next })
                             }
                           />
                           <p className="field-hint">{item.hint}</p>
@@ -1735,18 +1715,13 @@ export default function ModelSettingsDialog({
                             : `${appearance.glassBlur} px`}
                         </span>
                       </div>
-                      <input
+                      <LiquidSlider
                         id="glass-blur-range"
-                        type="range"
-                        className="range"
                         min={0}
                         max={48}
                         step={1}
                         value={appearance.glassBlur}
-                        style={{ "--pct": `${blurPct}%` } as CSSProperties}
-                        onChange={(event) =>
-                          onAppearanceChange({ glassBlur: Number(event.target.value) })
-                        }
+                        onChange={(glassBlur) => onAppearanceChange({ glassBlur })}
                       />
                     </div>
 
@@ -1757,17 +1732,14 @@ export default function ModelSettingsDialog({
                         </label>
                         <span className="appearance-value">{appearance.glassBorderOpacity}%</span>
                       </div>
-                      <input
+                      <LiquidSlider
                         id="glass-border-range"
-                        type="range"
-                        className="range"
                         min={0}
                         max={100}
                         step={1}
                         value={appearance.glassBorderOpacity}
-                        style={{ "--pct": `${borderPct}%` } as CSSProperties}
-                        onChange={(event) =>
-                          onAppearanceChange({ glassBorderOpacity: Number(event.target.value) })
+                        onChange={(glassBorderOpacity) =>
+                          onAppearanceChange({ glassBorderOpacity })
                         }
                       />
                       <p className="field-hint">{t.appearance.glassBorderHint}</p>

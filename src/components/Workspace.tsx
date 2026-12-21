@@ -978,15 +978,9 @@ export default function Workspace({ modelStatus, uploadLimits }: WorkspaceProps)
           onOpenSettings={() => openSettingsModal("api")}
           sidebarOpen={sidebarOpen}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
-          onOpenDocs={() => {
-            setDebugDrawerOpen(false);
-            setDocsDrawerOpen(true);
-          }}
           onNewConversation={handleNewConversation}
           hasSelectedKb={Boolean(selectedKb)}
           kbName={selectedKb?.name}
-          docsCount={effectiveDocMeta?.total ?? 0}
-          docsProcessing={effectiveDocMeta?.processing ?? 0}
           language={appearance.language}
         />
 

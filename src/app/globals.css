@@ -1035,6 +1035,362 @@ svg {
 }
 
 /* ============================================================
+   Liquid Glass Range Slider (凹槽烟熏玻璃轨道 + 流光液柱 + 折射透镜胶囊)
+   ============================================================ */
+
+.liquid-slider {
+  --ls-thumb-w: 28px;
+  --ls-thumb-h: 18px;
+  --ls-thumb-half: 14px;
+  --ls-track-h: 7px;
+
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+  height: 28px;
+  flex: none;
+  isolation: isolate;
+  user-select: none;
+  touch-action: pan-y;
+}
+
+.liquid-slider.is-disabled {
+  opacity: 0.46;
+  pointer-events: none;
+}
+
+/* 轨道下方柔和环境溢光（不受凹槽 overflow 裁剪） */
+.liquid-slider__halo-wrap {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 50%;
+  height: var(--ls-track-h);
+  transform: translateY(-50%);
+  pointer-events: none;
+  opacity: 0.36;
+  transition: opacity 0.26s var(--ease-out);
+  z-index: 0;
+}
+
+.liquid-slider:hover:not(.is-disabled) .liquid-slider__halo-wrap {
+  opacity: 0.56;
+}
+
+.liquid-slider.is-active .liquid-slider__halo-wrap {
+  opacity: 0.84;
+}
+
+.liquid-slider__halo {
+  position: absolute;
+  top: -3px;
+  bottom: -3px;
+  left: 0;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--aqua) 28%, transparent) 0%,
+    color-mix(in srgb, var(--aqua) 62%, transparent) 72%,
+    color-mix(in srgb, var(--aqua-strong) 82%, transparent) 100%
+  );
+  filter: blur(8px);
+  transition:
+    filter 0.28s var(--ease-out),
+    transform 0.28s var(--ease-out);
+  will-change: width, opacity;
+}
+
+.liquid-slider:hover:not(.is-disabled) .liquid-slider__halo {
+  filter: blur(9px) brightness(1.18);
+  transform: scaleY(1.18);
+}
+
+.liquid-slider.is-active .liquid-slider__halo {
+  filter: blur(11px) brightness(1.32);
+  transform: scaleY(1.38);
+}
+
+/* 凹槽烟熏玻璃轨道：顶部内阴影刻蚀深度 + 底部 1px 玻璃棱边反光 */
+.liquid-slider__track {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: var(--ls-track-h);
+  border-radius: 999px;
+  overflow: hidden;
+  z-index: 1;
+  background: linear-gradient(
+    180deg,
+    rgba(2, 10, 18, 0.56) 0%,
+    rgba(9, 24, 38, 0.38) 54%,
+    rgba(255, 255, 255, 0.085) 100%
+  );
+  box-shadow:
+    inset 0 1.6px 3.2px rgba(0, 5, 12, 0.68),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.13);
+  transition:
+    box-shadow 0.24s var(--ease-out),
+    background 0.24s var(--ease-out);
+}
+
+.liquid-slider:hover:not(.is-disabled) .liquid-slider__track {
+  box-shadow:
+    inset 0 1.6px 3.2px rgba(0, 5, 12, 0.64),
+    inset 0 0 0 0.85px rgba(255, 255, 255, 0.18),
+    0 1px 0 rgba(255, 255, 255, 0.16);
+}
+
+/* 轨道内部指针焦散流光 */
+.liquid-slider__glint {
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(
+    110px circle at var(--gx, 50%) 50%,
+    rgba(255, 255, 255, 0.24),
+    color-mix(in srgb, var(--aqua-strong) 14%, transparent) 48%,
+    transparent 76%
+  );
+  opacity: 0;
+  transition: opacity 0.28s ease;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.liquid-slider:hover:not(.is-disabled) .liquid-slider__glint,
+.liquid-slider.is-active .liquid-slider__glint {
+  opacity: 1;
+}
+
+[data-refraction="off"] .liquid-slider__glint {
+  display: none;
+}
+
+/* 凹槽内流光液柱：深邃色阶过渡到高亮光头 + 顶部玻璃液面高光线 */
+.liquid-slider__fill {
+  position: absolute;
+  top: 0.5px;
+  bottom: 0.5px;
+  left: 0.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    color-mix(in srgb, var(--aqua) 54%, rgba(6, 36, 66, 0.9)) 0%,
+    color-mix(in srgb, var(--aqua) 88%, rgba(255, 255, 255, 0.1)) 66%,
+    color-mix(in srgb, var(--aqua-strong) 92%, #ffffff) 100%
+  );
+  box-shadow:
+    inset 0 1.15px 0.8px rgba(255, 255, 255, 0.78),
+    inset 0 -1px 1.2px rgba(0, 18, 38, 0.36);
+  pointer-events: none;
+  will-change: width, opacity;
+  z-index: 1;
+}
+
+.liquid-slider__fill::after {
+  content: "";
+  position: absolute;
+  top: 1px;
+  left: 4px;
+  right: 4px;
+  height: 1.5px;
+  border-radius: 999px;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0.18) 0%,
+    rgba(255, 255, 255, 0.58) 72%,
+    rgba(255, 255, 255, 0.92) 100%
+  );
+  pointer-events: none;
+}
+
+/* 滑块中心行程轨（左右各缩进半个胶囊宽度，与原生 range 指针坐标 1:1 对齐） */
+.liquid-slider__rail {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: var(--ls-thumb-half);
+  right: var(--ls-thumb-half);
+  pointer-events: none;
+  z-index: 3;
+}
+
+.liquid-slider__thumb-anchor {
+  position: absolute;
+  top: 50%;
+  left: 0;
+  width: 0;
+  height: 0;
+  will-change: left;
+}
+
+/* 液态玻璃胶囊滑块：静息态为温润珠光微透晶体，按压拖动时化作清澈放大折射透镜 */
+.liquid-slider__thumb {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: var(--ls-thumb-w);
+  height: var(--ls-thumb-h);
+  border-radius: 999px;
+  overflow: hidden;
+  transform: translate3d(-50%, -50%, 0);
+  transform-origin: center;
+  will-change: transform;
+  background:
+    radial-gradient(
+      ellipse 84% 68% at 32% 20%,
+      rgba(255, 255, 255, 0.99) 0%,
+      rgba(238, 249, 255, 0.92) 48%,
+      color-mix(in srgb, var(--aqua-strong) 34%, rgba(206, 232, 248, 0.84)) 100%
+    );
+  backdrop-filter: blur(8px) saturate(185%);
+  -webkit-backdrop-filter: blur(8px) saturate(185%);
+  box-shadow:
+    inset 0 1.35px 1px rgba(255, 255, 255, 0.98),
+    inset 0 -1.3px 1.8px color-mix(in srgb, var(--aqua) 42%, rgba(8, 32, 56, 0.34)),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.68),
+    0 4px 12px -1px rgba(0, 8, 20, 0.56),
+    0 1.5px 3.5px rgba(0, 8, 20, 0.36),
+    0 0 0 0.5px rgba(0, 12, 24, 0.24);
+  transition:
+    background 0.24s var(--ease-out),
+    box-shadow 0.24s var(--ease-out),
+    backdrop-filter 0.24s var(--ease-out);
+}
+
+.liquid-slider:hover:not(.is-disabled) .liquid-slider__thumb {
+  background:
+    radial-gradient(
+      ellipse 84% 68% at 32% 18%,
+      #ffffff 0%,
+      rgba(244, 252, 255, 0.95) 52%,
+      color-mix(in srgb, var(--aqua-strong) 40%, rgba(218, 240, 255, 0.88)) 100%
+    );
+  box-shadow:
+    inset 0 1.5px 1.1px #ffffff,
+    inset 0 -1.3px 1.8px color-mix(in srgb, var(--aqua) 52%, rgba(8, 32, 56, 0.28)),
+    inset 0 0 0 0.85px rgba(255, 255, 255, 0.86),
+    0 5px 15px -1px rgba(0, 8, 20, 0.6),
+    0 0 14px -3px color-mix(in srgb, var(--aqua) 54%, transparent),
+    0 0 0 0.5px rgba(0, 12, 24, 0.22);
+}
+
+/* 按压 / 拖拽态：液态玻璃透镜化（通透折射下方流光液柱 + 棱镜亮边 + 浮空光晕） */
+.liquid-slider.is-active .liquid-slider__thumb {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.46) 0%,
+    rgba(255, 255, 255, 0.14) 44%,
+    color-mix(in srgb, var(--aqua-strong) 28%, rgba(255, 255, 255, 0.16)) 100%
+  );
+  backdrop-filter: blur(3px) saturate(215%) brightness(1.16);
+  -webkit-backdrop-filter: blur(3px) saturate(215%) brightness(1.16);
+  box-shadow:
+    inset 0 1.6px 1.3px rgba(255, 255, 255, 0.98),
+    inset 0 -1.5px 1.8px color-mix(in srgb, var(--aqua-strong) 76%, rgba(255, 255, 255, 0.45)),
+    inset 0 0 10px rgba(255, 255, 255, 0.22),
+    0 6px 18px -2px rgba(0, 8, 22, 0.58),
+    0 0 18px -3px color-mix(in srgb, var(--aqua) 66%, transparent);
+}
+
+/* 顶部曲面镜面高光：随拖动速度横向微移 */
+.liquid-slider__specular {
+  position: absolute;
+  top: 1.5px;
+  left: 14%;
+  right: 14%;
+  height: 46%;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse 78% 100% at 50% 0%,
+    rgba(255, 255, 255, 0.95) 0%,
+    rgba(255, 255, 255, 0.28) 58%,
+    transparent 100%
+  );
+  pointer-events: none;
+  transform-origin: center top;
+  will-change: transform;
+}
+
+/* 底部内弧焦散反光：承接流光液柱的主题色折射 */
+.liquid-slider__rim-bottom {
+  position: absolute;
+  bottom: 1px;
+  left: 18%;
+  right: 18%;
+  height: 26%;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse 80% 100% at 50% 100%,
+    color-mix(in srgb, var(--aqua-strong) 64%, #ffffff) 0%,
+    transparent 100%
+  );
+  opacity: 0.46;
+  pointer-events: none;
+  transition: opacity 0.22s ease;
+}
+
+.liquid-slider.is-active .liquid-slider__rim-bottom {
+  opacity: 0.9;
+}
+
+/* 原生透明 range 交互层：与胶囊宽度完全匹配，确保点击/拖拽/键盘无障碍精准一致 */
+.liquid-slider__input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  padding: 0;
+  opacity: 0;
+  cursor: pointer;
+  z-index: 4;
+  -webkit-appearance: none;
+  appearance: none;
+  background: transparent;
+}
+
+.liquid-slider__input:active {
+  cursor: grabbing;
+}
+
+.liquid-slider__input:disabled {
+  cursor: not-allowed;
+}
+
+.liquid-slider__input::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+}
+
+.liquid-slider__input::-moz-range-thumb {
+  width: 28px;
+  height: 28px;
+  border: 0;
+  background: transparent;
+}
+
+/* 键盘聚焦指示：清晰环绕液态玻璃胶囊 */
+.liquid-slider:has(.liquid-slider__input:focus-visible) .liquid-slider__thumb {
+  box-shadow:
+    inset 0 1.4px 1px #ffffff,
+    inset 0 -1.3px 1.6px color-mix(in srgb, var(--aqua) 45%, rgba(8, 32, 56, 0.3)),
+    0 0 0 2.5px var(--focus),
+    0 4px 14px rgba(0, 8, 20, 0.52);
+}
+
+.topk-controls .liquid-slider {
+  flex: 1;
+  min-width: 0;
+}
+
+/* ============================================================
    App Shell & Floating Liquid Glass Sidebar
    ============================================================ */
 
@@ -1614,8 +1970,7 @@ svg {
   pointer-events: none;
 }
 
-.canvas-topbar__left,
-.canvas-topbar__right {
+.canvas-topbar__left {
   display: flex;
   align-items: center;
   gap: 8px;
@@ -1652,46 +2007,6 @@ svg {
   font-size: 12.5px;
   font-weight: 600;
   color: var(--ink);
-}
-
-.float-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  height: 36px;
-  padding: 0 14px;
-  border-radius: 999px;
-  background: var(--glass-controls-bg);
-  backdrop-filter: var(--glass-blur);
-  -webkit-backdrop-filter: var(--glass-blur);
-  box-shadow: var(--glass-rim), 0 8px 24px rgba(0, 8, 16, 0.38);
-  color: var(--ink);
-  font-size: 12.5px;
-  font-weight: 550;
-  transition: transform 0.2s var(--ease-elastic), background-color 0.2s ease;
-}
-
-.float-pill:hover {
-  background: var(--glass-tile-active);
-  transform: translateY(-1.5px);
-}
-
-.float-pill svg {
-  font-size: 14px;
-  color: var(--aqua-strong);
-}
-
-.float-pill__badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  padding: 0 7px;
-  height: 19px;
-  border-radius: 999px;
-  background: rgba(255, 255, 255, 0.16);
-  color: #ffffff;
-  font-size: 11px;
-  font-weight: 650;
 }
 
 .mini-pulse {
@@ -2044,13 +2359,6 @@ svg {
   transform: translateY(-1px);
 }
 
-.capsule-tool--icon {
-  width: 31px;
-  padding: 0;
-  justify-content: center;
-  font-size: 15px;
-}
-
 .capsule-tool svg {
   font-size: 14px;
   color: rgba(225, 245, 255, 0.88);
@@ -2198,34 +2506,51 @@ svg {
 .range {
   -webkit-appearance: none;
   appearance: none;
-  flex: 1;
-  height: 6px;
+  width: 100%;
+  flex: none;
+  height: 7px;
   border-radius: 999px;
   background: linear-gradient(
     90deg,
-    var(--aqua) 0%,
-    var(--aqua) var(--pct, 25%),
-    rgba(255, 255, 255, 0.14) var(--pct, 25%),
-    rgba(255, 255, 255, 0.14) 100%
+    color-mix(in srgb, var(--aqua) 60%, rgba(8, 38, 68, 0.9)) 0%,
+    var(--aqua) calc(var(--pct, 25%) * 0.8),
+    var(--aqua-strong) var(--pct, 25%),
+    rgba(4, 14, 24, 0.45) var(--pct, 25%),
+    rgba(4, 14, 24, 0.45) 100%
   );
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 6, 14, 0.6),
+    inset 0 0 0 0.75px rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.12);
   cursor: pointer;
+}
+
+.topk-controls .range {
+  flex: 1;
+  min-width: 0;
 }
 
 .range::-webkit-slider-thumb {
   -webkit-appearance: none;
   appearance: none;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: radial-gradient(circle at 32% 28%, #ffffff 0%, #bfeaff 65%, #67d4ff 100%);
+  width: 26px;
+  height: 17px;
+  border-radius: 999px;
+  background: radial-gradient(
+    ellipse 84% 68% at 32% 20%,
+    #ffffff 0%,
+    rgba(238, 249, 255, 0.92) 50%,
+    color-mix(in srgb, var(--aqua-strong) 34%, rgba(206, 232, 248, 0.85)) 100%
+  );
   box-shadow:
-    inset 1px 1px 1.5px #ffffff,
-    0 2px 8px rgba(0, 10, 22, 0.5);
+    inset 0 1.2px 1px #ffffff,
+    inset 0 -1.2px 1.6px rgba(10, 42, 74, 0.34),
+    0 3px 10px rgba(0, 10, 22, 0.52);
   transition: transform 0.2s var(--ease-droplet);
 }
 
 .range::-webkit-slider-thumb:hover {
-  transform: scale(1.18);
+  transform: scale(1.1);
 }
 
 .topk-number {
@@ -2322,7 +2647,7 @@ svg {
 }
 
 .chat-thread {
-  max-width: 760px;
+  max-width: 960px;
   margin: 0 auto;
   display: flex;
   flex-direction: column;
@@ -2365,17 +2690,17 @@ svg {
 
 .thread-dock {
   flex: none;
-  padding: 6px 20px 18px;
+  padding: 6px 24px 18px;
 }
 
 .thread-dock__inner {
-  max-width: 760px;
+  max-width: 960px;
   margin: 0 auto;
 }
 
 .chat-inline-error {
-  max-width: 760px;
-  width: calc(100% - 40px);
+  max-width: 960px;
+  width: calc(100% - 48px);
   margin: 0 auto 6px;
 }
 
@@ -2390,7 +2715,7 @@ svg {
 }
 
 .user-bubble {
-  max-width: min(80%, 540px);
+  max-width: min(80%, 680px);
   padding: 12px 18px;
   border-radius: 22px 6px 22px 22px;
   background: var(--glass-user-bubble-bg);
@@ -4659,6 +4984,47 @@ html[data-color-scheme="light"] .liquid-toggle__drop {
     0 2px 6px rgba(15, 42, 68, 0.22);
 }
 
+html[data-color-scheme="light"] .liquid-slider__track {
+  background: linear-gradient(
+    180deg,
+    rgba(15, 42, 68, 0.18) 0%,
+    rgba(15, 42, 68, 0.11) 60%,
+    rgba(255, 255, 255, 0.65) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 3px rgba(15, 42, 68, 0.18),
+    inset 0 0 0 0.75px rgba(15, 42, 68, 0.08),
+    0 1px 0 rgba(255, 255, 255, 0.85);
+}
+
+html[data-color-scheme="light"] .liquid-slider__thumb {
+  background: radial-gradient(
+    ellipse 84% 68% at 32% 20%,
+    #ffffff 0%,
+    rgba(248, 252, 255, 0.98) 60%,
+    rgba(232, 242, 252, 0.94) 100%
+  );
+  box-shadow:
+    inset 0 1.2px 1px #ffffff,
+    inset 0 -1px 1.4px rgba(15, 42, 68, 0.12),
+    0 3px 10px rgba(15, 42, 68, 0.2),
+    0 1px 2px rgba(15, 42, 68, 0.14);
+}
+
+html[data-color-scheme="light"] .liquid-slider.is-active .liquid-slider__thumb {
+  background: linear-gradient(
+    168deg,
+    rgba(255, 255, 255, 0.66) 0%,
+    rgba(255, 255, 255, 0.28) 52%,
+    color-mix(in srgb, var(--aqua) 18%, rgba(255, 255, 255, 0.34)) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 1.2px #ffffff,
+    inset 0 -1.2px 1.6px color-mix(in srgb, var(--aqua) 42%, rgba(255, 255, 255, 0.6)),
+    0 5px 14px rgba(15, 42, 68, 0.24),
+    0 0 14px -3px color-mix(in srgb, var(--aqua) 42%, transparent);
+}
+
 html[data-color-scheme="light"] ::-webkit-scrollbar-thumb {
   background: rgba(15, 42, 68, 0.2);
 }
@@ -5105,20 +5471,43 @@ html[data-color-scheme="midnight"] .ocean-vignette {
 
 .budget-number-input {
   width: 84px;
-  padding: 5px 8px;
-  border-radius: 9px;
-  border: 1px solid var(--border-strong);
-  background: rgba(0, 0, 0, 0.22);
+  padding: 5px 9px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: linear-gradient(
+    180deg,
+    rgba(2, 10, 18, 0.42) 0%,
+    rgba(10, 26, 40, 0.3) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 6, 14, 0.45),
+    0 1px 0 rgba(255, 255, 255, 0.08);
   color: var(--ink);
   font-family: var(--font-mono);
   font-size: 12.5px;
   font-weight: 600;
   text-align: right;
+  transition:
+    border-color 0.2s ease,
+    box-shadow 0.2s ease,
+    background 0.2s ease;
+}
+
+.budget-number-input:hover:not(:disabled) {
+  border-color: rgba(255, 255, 255, 0.26);
 }
 
 .budget-number-input:focus {
   outline: none;
   border-color: var(--aqua);
+  background: linear-gradient(
+    180deg,
+    rgba(4, 16, 28, 0.5) 0%,
+    rgba(14, 36, 54, 0.38) 100%
+  );
+  box-shadow:
+    inset 0 1.5px 3px rgba(0, 6, 14, 0.4),
+    0 0 0 3px color-mix(in srgb, var(--aqua) 22%, transparent);
 }
 
 .budget-row__unit {

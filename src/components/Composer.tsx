@@ -8,7 +8,6 @@ import {
   useMemo,
   useRef,
   useState,
-  type CSSProperties,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
@@ -24,12 +23,12 @@ import {
 import {
   ChevronDownIcon,
   FolderIcon,
-  PlusIcon,
   SearchIcon,
   SendIcon,
 } from "./icons";
 import {
   LiquidDropletNav,
+  LiquidSlider,
   LiquidToggle,
   trackGlassGlint,
 } from "./LiquidControls";
@@ -101,10 +100,6 @@ export default function Composer({
   );
 
   const safeTopK = clampTopK(settings.topK);
-  const rangePct =
-    MAX_TOP_K > MIN_TOP_K
-      ? ((safeTopK - MIN_TOP_K) / (MAX_TOP_K - MIN_TOP_K)) * 100
-      : 0;
 
   useEffect(() => {
     const element = textareaRef.current;
@@ -284,21 +279,9 @@ export default function Composer({
           {onOpenDocs ? (
             <button
               type="button"
-              className="capsule-tool capsule-tool--icon"
-              onClick={onOpenDocs}
-              aria-label="上传或管理文档"
-              title="上传文档"
-            >
-              <PlusIcon />
-            </button>
-          ) : null}
-
-          {onOpenDocs ? (
-            <button
-              type="button"
               className="capsule-tool"
               onClick={onOpenDocs}
-              title="查看与管理知识库文档"
+              title="上传、查看与管理知识库文档"
             >
               <FolderIcon />
               <span>文档 {docsCount}</span>
@@ -375,16 +358,13 @@ export default function Composer({
                     </span>
                   </div>
                   <div className="topk-controls">
-                    <input
-                      type="range"
-                      className="range"
+                    <LiquidSlider
                       min={MIN_TOP_K}
                       max={MAX_TOP_K}
                       step={1}
                       value={safeTopK}
-                      style={{ "--pct": `${rangePct}%` } as CSSProperties}
-                      onChange={(event) => handleRangeChange(Number(event.target.value))}
-                      aria-label={`Top K 滑块（${MIN_TOP_K}–${MAX_TOP_K}）`}
+                      onChange={handleRangeChange}
+                      ariaLabel={`Top K 滑块（${MIN_TOP_K}–${MAX_TOP_K}）`}
                     />
                     <input
                       id={topKNumberId}
