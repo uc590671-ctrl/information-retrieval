@@ -20,10 +20,10 @@ import {
   LogoIcon,
   PanelLeftIcon,
   PlusIcon,
+  SettingsIcon,
   TrashIcon,
   XIcon,
 } from "./icons";
-import { LiquidGlassOrb, trackGlassGlint } from "./LiquidControls";
 import { getMessages, type AppLanguage } from "./i18n";
 import { ErrorNotice, InlineConfirm, SkeletonRows } from "./ui";
 
@@ -95,13 +95,6 @@ export default function Sidebar({
     setConfirmingClear(false);
   }, [selectedConversationId, selectedKbId]);
 
-  // 无知识库时自动展开新建输入框。
-  useEffect(() => {
-    if (kbState === "ready" && kbs.length === 0) {
-      setCreateOpen(true);
-    }
-  }, [kbState, kbs.length]);
-
   useEffect(() => {
     if (createOpen) {
       inputRef.current?.focus();
@@ -143,11 +136,7 @@ export default function Sidebar({
         : modelStatus.llm.model || ui.connected;
 
   return (
-    <aside
-      className="sidebar glass-glint"
-      onPointerMove={trackGlassGlint}
-      aria-label="知识库与会话导航"
-    >
+    <aside className="sidebar" aria-label="知识库与会话导航">
       <div className="sidebar__top">
         <div className="sidebar__brand">
           <LogoIcon className="sidebar__logo" />
@@ -169,7 +158,7 @@ export default function Sidebar({
       <div className="sidebar__primary-action">
         <button
           type="button"
-          className={`new-chat-pill ${selectedConversationId === null && selectedKbId ? "is-active" : ""}`}
+          className="new-chat-pill"
           onClick={onNewConversation}
           disabled={!selectedKbId}
           title={selectedKbId ? ui.newChat : ui.createKbPrompt}
@@ -185,6 +174,20 @@ export default function Sidebar({
             <h2 id="sidebar-kb-heading" className="sidebar__group-title">
               {ui.knowledgeBases}
             </h2>
+            {kbs.length > 0 && !createOpen ? (
+              <button
+                type="button"
+                className="sidebar__mini-action"
+                title={ui.newKb}
+                aria-label={ui.newKb}
+                onClick={() => {
+                  setLocalError(null);
+                  setCreateOpen(true);
+                }}
+              >
+                <PlusIcon />
+              </button>
+            ) : null}
           </div>
 
           {kbState === "loading" ? (
@@ -233,19 +236,7 @@ export default function Sidebar({
             </ul>
           ) : null}
 
-          {!createOpen ? (
-            <button
-              type="button"
-              className="nav-row nav-row--action"
-              onClick={() => {
-                setLocalError(null);
-                setCreateOpen(true);
-              }}
-            >
-              <PlusIcon className="nav-row__icon" />
-              <span className="nav-row__label">{ui.newKb}</span>
-            </button>
-          ) : (
+          {createOpen ? (
             <form
               className="inline-create-kb"
               onSubmit={(event) => {
@@ -314,7 +305,7 @@ export default function Sidebar({
                 />
               ) : null}
             </form>
-          )}
+          ) : null}
         </section>
 
         {selectedKbId ? (
@@ -326,7 +317,7 @@ export default function Sidebar({
               {selectedConversationId ? (
                 <button
                   type="button"
-                  className="sidebar__mini-action"
+                  className="sidebar__mini-action sidebar__mini-action--danger"
                   onClick={() => setConfirmingClear((prev) => !prev)}
                   disabled={clearDisabled}
                   title={
@@ -422,11 +413,11 @@ export default function Sidebar({
             aria-haspopup="dialog"
             title="打开设置（API 模型配置、液态玻璃透明度与海洋背景）"
           >
-            <LiquidGlassOrb />
+            <SettingsIcon className="sidebar__settings-icon" />
             <span className="sidebar__profile-text">
               <span className="sidebar__profile-name">{ui.settings}</span>
-              <span className="sidebar__profile-sub">
-                {ui.settingsSubPrefix} · {llmSummary}
+              <span className="sidebar__profile-sub" title={`${ui.settingsSubPrefix} · ${llmSummary}`}>
+                {llmSummary}
               </span>
             </span>
           </button>

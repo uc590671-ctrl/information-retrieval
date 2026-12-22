@@ -5,12 +5,14 @@ import {
   createLlmProvider,
 } from "@/lib/providers";
 import type { EmbeddingProvider, LlmProvider } from "@/lib/providers/types";
+import { queryCacheFor } from "@/lib/retrieval/queryCache";
 
 /** 检索/生成函数显式接收的依赖集合，便于单元测试注入 stub。 */
 export interface RetrievalDeps {
   config: AppConfig;
   embedding: EmbeddingProvider | null;
   llm: LlmProvider | null;
+  queryCache?: ReturnType<typeof queryCacheFor>;
 }
 
 export interface RuntimeContext extends RetrievalDeps {
@@ -30,12 +32,11 @@ export function getRetrievalDeps(): RetrievalDeps {
   };
 }
 
-export function getRuntimeContext(): RuntimeContext {
-  const config = getConfig();
+export function getRuntimeContext(knowledgeBaseId?: string): RuntimeContext {
+  const deps = getRetrievalDeps();
   return {
-    config,
-    embedding: createEmbeddingProvider(config),
-    llm: createLlmProvider(config),
-    modelStatus: getModelStatus(config),
+    ...deps,
+    ...(knowledgeBaseId ? { queryCache: queryCacheFor(deps.config, knowledgeBaseId) } : {}),
+    modelStatus: getModelStatus(deps.config),
   };
 }

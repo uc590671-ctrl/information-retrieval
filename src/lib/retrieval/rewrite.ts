@@ -9,6 +9,7 @@ import type {
 } from "@/lib/domain/types";
 import { logEvent } from "@/lib/observability/logger";
 import type { RetrievalDeps } from "@/lib/runtime";
+import { hasActiveChunksForKb } from "@/lib/storage/chunkRepo";
 
 /**
  * 对话历史选择与 Query Rewrite（§8、§24）。
@@ -39,6 +40,7 @@ export interface HistorySelectionConfig {
 
 export interface PrepareRetrievalQueryConfig {
   rewriteEnabled: boolean;
+  knowledgeBaseId?: string;
   maxQueryChars?: number;
   maxHistoryMessages?: number;
   historyTokenBudget?: number;
@@ -127,37 +129,15 @@ export function selectRecentHistory(
 
 /** Query rewrite 的系统提示：只产出检索 query 的严格 JSON。 */
 export const REWRITE_SYSTEM_PROMPT = [
-  "你是检索增强生成系统的查询改写助手。你的唯一任务是把“当前问题”改写成一个自包含、简洁、适合检索的查询语句，供后续关键词与向量检索使用。",
-  "",
-  "规则：",
-  "1. 结合对话历史补全当前问题中的指代（如“它”“这个方法”“第二个”），让改写后的查询脱离历史也能被理解。",
-  "2. 必须保留当前问题中的实体、专有名词、型号、数字、日期、否定词（不/没有/非/未等）、比较条件与用户限定，不得改变原意。",
-  "3. 只做检索 query 改写：不要回答问题，不要给出解释或结论，不要输出答案段落、列表或 Markdown。",
-  "4. 不得添加当前问题与历史中都不存在的事实或限定。",
-  "5. 如果历史对理解当前问题没有帮助，shouldUseHistory 设为 false，并保持问题原意（只做最小清理）。",
-  "6. 使用与当前问题相同的语言；改写后的查询不超过 600 个字符。",
-  "7. 只输出一个 JSON 对象，不要输出任何额外文字或 Markdown 代码围栏：",
-  '{"rewrittenQuery": "...", "shouldUseHistory": true, "rationale": "一句话说明（可选）"}',
+  "仅用历史补全当前问题的指代，写成独立、简洁的同语言检索句，最多600字符。",
+  "原样保留实体、型号、数字、日期、否定、比较和其他限定。不要回答、解释或添加事实。",
+  "无需历史则原样返回问题并设 shouldUseHistory 为 false。只输出 JSON：",
+  '{"rewrittenQuery":"...","shouldUseHistory":true}',
 ].join("\n");
 
 function buildRewriteUserMessage(question: string, history: ChatMessage[]): string {
-  const lines: string[] = [];
-  lines.push("【对话历史】");
-  if (history.length === 0) {
-    lines.push("（无）");
-  } else {
-    for (const message of history) {
-      lines.push(`${message.role === "user" ? "用户" : "助手"}：${message.content}`);
-    }
-  }
-  lines.push("");
-  lines.push("【当前问题】");
-  lines.push(question);
-  lines.push("");
-  lines.push(
-    '请只输出 JSON 对象：{"rewrittenQuery": "...", "shouldUseHistory": true, "rationale": "..."}',
-  );
-  return lines.join("\n");
+  const lines = history.map((m) => `${m.role === "user" ? "用户" : "助手"}：${m.content}`);
+  return [...lines, `当前问题：${question}`].join("\n");
 }
 
 function rewriteFormatError(detail: string): AppError {
@@ -738,7 +718,7 @@ export async function prepareRetrievalQuery(
     maxMessages,
     tokenBudget,
   });
-  if (recentHistory.length === 0) {
+  if (!recentHistory.length || (config.knowledgeBaseId && !hasActiveChunksForKb(config.knowledgeBaseId))) {
     return {
       originalQuestion,
       queryUsed: originalQuestion,
@@ -766,10 +746,19 @@ export async function prepareRetrievalQuery(
   }
 
   try {
-    const rawResult = await rewriteQuery(originalQuestion, recentHistory, deps);
-    const validated = validateRewrite(rawResult, originalQuestion, {
-      maxChars: maxRewriteChars,
-    });
+    const rewrite = async () => validateRewrite(
+      await rewriteQuery(originalQuestion, recentHistory, deps),
+      originalQuestion,
+      { maxChars: maxRewriteChars },
+    );
+    const validated = deps.queryCache
+      ? await deps.queryCache.run(
+          "rewrite",
+          [deps.llm.modelId(), originalQuestion, recentHistory, maxRewriteChars],
+          rewrite,
+          (result) => !result.validationFailed,
+        )
+      : await rewrite();
 
     if (validated.validationFailed) {
       const issueCategory = (validated.validationIssue ?? "unknown").split(":")[0];

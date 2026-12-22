@@ -52,6 +52,7 @@ export interface AppConfig {
     defaultTopK: number;
     maxTopK: number;
     candidateK: number;
+    cacheTtlSeconds: number;
     bm25K1: number;
     bm25B: number;
     rrfK: number;
@@ -462,6 +463,9 @@ export function loadConfig(env: EnvRecord = process.env): AppConfig {
       defaultTopK,
       maxTopK,
       candidateK,
+      cacheTtlSeconds: readNumber(env, "RETRIEVAL_CACHE_TTL_SECONDS", 180, {
+        min: 0, max: 3600, integer: true,
+      }),
       bm25K1,
       bm25B,
       rrfK,
@@ -518,6 +522,8 @@ declare global {
 function envFingerprint(env: EnvRecord): string {
   return [
     env.DATA_DIR,
+    env.OPENAI_API_KEY,
+    env.OPENAI_BASE_URL,
     env.LLM_PROVIDER,
     env.LLM_API_KEY,
     env.LLM_MODEL,
@@ -528,6 +534,9 @@ function envFingerprint(env: EnvRecord): string {
     env.EMBEDDING_API_KEY,
     env.EMBEDDING_MODEL,
     env.EMBEDDING_BASE_URL,
+    env.EMBEDDING_DIMENSIONS,
+    env.MOCK_EMBEDDING_DIMENSIONS,
+    env.RETRIEVAL_CACHE_TTL_SECONDS,
     env.CHUNK_MAX_TOKENS,
     env.CHUNK_OVERLAP_TOKENS,
     env.EVIDENCE_TOKEN_BUDGET,

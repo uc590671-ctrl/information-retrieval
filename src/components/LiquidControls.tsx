@@ -5,7 +5,6 @@
  * 3. LiquidToggle：物理弹簧驱动的液态玻璃水滴开关（按压蓄力拉伸 + 速度形变 + 无缝打断）
  * 4. LiquidSlider：物理弹簧驱动的液态玻璃滑块（凹槽烟熏玻璃轨道 + 流光液柱 + 按压透明折射透镜胶囊）
  * 5. LiquidTabIndicator：侧边栏/标签栏液态玻璃滑动指示器（自适应纵向与横向布局）
- * 6. LiquidGlassOrb：棱镜液态玻璃球体装饰/按钮核心（色散金属亮边 + 内部缓慢流动反光）
  */
 
 "use client";
@@ -13,7 +12,6 @@
 import {
   useCallback,
   useEffect,
-  useId,
   useLayoutEffect,
   useRef,
   useState,
@@ -1192,83 +1190,5 @@ export function LiquidTabIndicator({
       className={`liquid-tab-indicator ${className}`.trim()}
       aria-hidden="true"
     />
-  );
-}
-
-/* ============================================================
-   4. LiquidGlassOrb — 棱镜液态玻璃球体装饰/按钮核心
-   ============================================================ */
-
-/**
- * 棱镜液态玻璃球体（用于设置按钮等核心入口）：
- * - 多层内部缓慢流动反光（折射暗斑 + 色散彩边 + 弧形高光）
- * - 外圈金属/棱镜高光环缓慢旋转
- * - 中心嵌入流光渐变设置图标
- */
-export function LiquidGlassOrb({
-  className = "",
-  children,
-}: {
-  className?: string;
-  children?: ReactNode;
-}) {
-  const gradId = useId();
-  const glowId = useId();
-
-  return (
-    <span className={`glass-orb ${className}`.trim()} aria-hidden="true">
-      {/* 内部球体剪切层：深色半透玻璃 + 缓慢流动的折射暗斑与弧形高光 */}
-      <span className="glass-orb__core">
-        <span className="glass-orb__refract" />
-        <span className="glass-orb__sheen" />
-        <span className="glass-orb__caustic" />
-      </span>
-
-      {/* 外圈棱镜色散金属高光环 */}
-      <span className="glass-orb__rim" />
-
-      {/* 凸面玻璃顶层内边缘高光 */}
-      <span className="glass-orb__specular" />
-
-      {/* 中心图标（默认使用暖金→纯白→亮蓝渐变流光齿轮） */}
-      <span className="glass-orb__icon">
-        {children ?? (
-          <svg
-            xmlns="http://www.w3.org/2000/svg"
-            viewBox="0 0 24 24"
-            width="1em"
-            height="1em"
-            fill="none"
-            aria-hidden="true"
-            focusable="false"
-          >
-            <defs>
-              <linearGradient id={gradId} x1="18%" y1="8%" x2="82%" y2="92%">
-                <stop offset="0%" stopColor="#ffffff" />
-                <stop offset="48%" stopColor="#e8f8ff" />
-                <stop offset="100%" stopColor="#8ed8ff" />
-              </linearGradient>
-              <filter id={glowId} x="-35%" y="-35%" width="170%" height="170%">
-                <feDropShadow
-                  dx="0"
-                  dy="1"
-                  stdDeviation="1.3"
-                  floodColor="#062036"
-                  floodOpacity="0.32"
-                />
-              </filter>
-            </defs>
-            <g filter={`url(#${glowId})`}>
-              <path
-                fill={`url(#${gradId})`}
-                fillRule="evenodd"
-                clipRule="evenodd"
-                d="M10.45 2.55a1.65 1.65 0 0 1 3.1 0l.23.95a1.5 1.5 0 0 0 2.08 1.02l.9-.4a1.65 1.65 0 0 1 2.2 2.2l-.4.9a1.5 1.5 0 0 0 1.02 2.08l.95.23a1.65 1.65 0 0 1 0 3.1l-.95.23a1.5 1.5 0 0 0-1.02 2.08l.4.9a1.65 1.65 0 0 1-2.2 2.2l-.9-.4a1.5 1.5 0 0 0-2.08 1.02l-.23.95a1.65 1.65 0 0 1-3.1 0l-.23-.95a1.5 1.5 0 0 0-2.08-1.02l-.9.4a1.65 1.65 0 0 1-2.2-2.2l.4-.9a1.5 1.5 0 0 0-1.02-2.08l-.95-.23a1.65 1.65 0 0 1 0-3.1l.95-.23a1.5 1.5 0 0 0 1.02-2.08l-.4-.9a1.65 1.65 0 0 1 2.2-2.2l.9.4a1.5 1.5 0 0 0 2.08-1.02l.23-.95ZM12 8.75a3.25 3.25 0 1 0 0 6.5 3.25 3.25 0 0 0 0-6.5Z"
-              />
-            </g>
-          </svg>
-        )}
-      </span>
-    </span>
   );
 }

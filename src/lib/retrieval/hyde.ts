@@ -4,6 +4,7 @@ import { AppError, isAppError } from "@/lib/domain/errors";
 import type { ChatMessage, RetrievalResult } from "@/lib/domain/types";
 import { logEvent } from "@/lib/observability/logger";
 import type { RetrievalDeps } from "@/lib/runtime";
+import { hasActiveChunksForKb } from "@/lib/storage/chunkRepo";
 import { bm25Search } from "./bm25";
 import {
   combineRouteOutcomes,
@@ -37,19 +38,14 @@ import { normalizeTopK } from "./options";
 
 /** HyDE 系统提示：只要求写"可能出现在资料中的假设性说明"，仅用于向量召回。 */
 export const HYDE_SYSTEM_PROMPT = [
-  "你是检索增强生成系统的查询扩写助手。",
-  "任务：针对用户问题写一段“假设性说明”，它应当像相关资料中可能出现的一段正文，仅用于向量召回相似的文档片段。",
-  "要求：",
-  "1. 只输出假设性说明正文；不要回答问题、不要下确定结论，不要输出标题、列表、Markdown 代码块或来源引用。",
-  "2. 尽量覆盖问题中的关键实体、术语、数字、日期、限定与否定条件，并使用与问题相同的语言。",
-  "3. 这是假设性内容，不得编造具体来源、链接或引用。",
-  "4. 长度约 80-300 字；只输出正文本身。",
+  "仅用于向量召回。用问题原语言写一段约80–150字的假设性资料正文。",
+  "保留实体、术语、数字、日期、限定和否定条件。不要直接作答、下结论、加标题、列表、链接或引用。",
 ].join("\n");
 
 function buildHydeMessages(question: string): ChatMessage[] {
   return [
     { role: "system", content: HYDE_SYSTEM_PROMPT },
-    { role: "user", content: `问题：${question}\n\n请写出用于向量召回的假设性说明：` },
+    { role: "user", content: question },
   ];
 }
 
@@ -140,15 +136,24 @@ export async function hydeSearch(
   const topK = normalizeTopK(options.topK, 0);
   const candidateK = normalizeTopK(options.candidateK, topK);
   const prefetchK = Math.max(candidateK, topK);
+  if (!topK || !hasActiveChunksForKb(knowledgeBaseId)) {
+    return { mode: "hyde", queryUsed: text, hits: [], degraded: false };
+  }
 
   // ---- 第 1 步：生成假设文档；失败则回退 hybrid ----
-  let hypotheticalDocument: string;
+  // 缺少 embedding 时不会用到假设文档。保留 denseSearch 原有的未配置错误和单路降级。
+  let hypotheticalDocument = text;
   try {
-    hypotheticalDocument = await generateHypotheticalDocument(text, deps);
-    logEvent("hyde_document_generated", {
-      knowledgeBaseId,
-      documentChars: hypotheticalDocument.length,
-    });
+    const generate = async () => {
+      const document = await generateHypotheticalDocument(text, deps);
+      logEvent("hyde_document_generated", { knowledgeBaseId, documentChars: document.length });
+      return document;
+    };
+    if (deps.embedding) {
+      hypotheticalDocument = deps.queryCache
+        ? await deps.queryCache.run("hyde", [deps.llm.modelId(), text], generate)
+        : await generate();
+    }
   } catch (generationError) {
     logEvent(
       "hyde_generation_failed",

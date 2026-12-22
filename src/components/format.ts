@@ -52,32 +52,32 @@ export type DocumentFileKind = "pdf" | "docx" | "md" | "txt" | "other";
 
 export interface ModeMeta {
   label: string;
-  short: string;
+  name: string;
   description: string;
 }
 
 export const MODE_META: Record<RetrievalMode, ModeMeta> = {
   bm25: {
     label: "BM25",
-    short: "关键词",
+    name: "关键词检索",
     description:
       "关键词检索：按词项匹配（SQLite FTS5 BM25），适合精确术语、编号与短语，不调用 Embedding。",
   },
   dense: {
     label: "Dense",
-    short: "向量",
+    name: "语义检索",
     description:
       "向量语义检索：用 Embedding 计算语义相似度，适合近义表达与概念性问题；需要索引使用相同的 embedding 模型。",
   },
   hybrid: {
     label: "Hybrid",
-    short: "混合",
+    name: "混合检索",
     description:
       "混合检索：BM25 与 Dense 各自召回后以 RRF 融合排序，兼顾关键词与语义；任一路失败时可能降级。",
   },
   hyde: {
     label: "HyDE",
-    short: "假设文档",
+    name: "假设文档",
     description:
       "HyDE：先由 LLM 生成假设性回答，再用其向量做 Dense 检索并融合 BM25；LLM 不可用时会自动降级。",
   },

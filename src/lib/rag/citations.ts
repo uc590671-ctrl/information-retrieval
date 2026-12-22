@@ -148,7 +148,8 @@ export function buildCitationObjects(
       chunkId: chunk.id,
       documentId: chunk.documentId,
       filename,
-      quote: makeQuote(chunk.text),
+      // 只从活动原文取摘录。已消重的开头不应再次出现在引用卡片里。
+      quote: makeQuote(evidence?.text && chunk.text.includes(evidence.text) ? evidence.text : chunk.text),
     };
     if (chunk.pageNumber !== undefined) citation.pageNumber = chunk.pageNumber;
     if (chunk.pageStart !== undefined) citation.pageStart = chunk.pageStart;

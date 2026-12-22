@@ -1,43 +1,36 @@
-/** 液态玻璃悬浮胶囊输入区 + 弹出式液态检索参数面板（液滴分裂导航 + 水滴拉伸开关）。 */
+/** 首页和会话共用的提问框。 */
 
 "use client";
 
 import {
   useEffect,
   useId,
-  useMemo,
   useRef,
   useState,
   type FormEvent,
   type KeyboardEvent,
 } from "react";
 import { SEARCH_LIMITS } from "@/lib/config/limits";
-import type { RetrievalMode } from "@/lib/domain/types";
 import {
   clampTopK,
   MODE_META,
   QUESTION_MAX_CHARS,
-  RETRIEVAL_MODE_OPTIONS,
+  type DocMeta,
   type ChatSettings,
 } from "./format";
 import {
   ChevronDownIcon,
   FolderIcon,
-  SearchIcon,
   SendIcon,
+  UploadIcon,
 } from "./icons";
-import {
-  LiquidDropletNav,
-  LiquidSlider,
-  LiquidToggle,
-  trackGlassGlint,
-} from "./LiquidControls";
+import { trackGlassGlint } from "./LiquidControls";
+import RetrievalSettings from "./RetrievalSettings";
 import { Spinner } from "./ui";
 
 export interface ComposerProps {
   kbId: string | null;
-  docsCount?: number;
-  docsProcessing?: number;
+  docs: DocMeta;
   onOpenDocs?: () => void;
   onOpenDebug?: () => void;
   settings: ChatSettings;
@@ -50,13 +43,9 @@ export interface ComposerProps {
   focusTick: number;
 }
 
-const MIN_TOP_K = SEARCH_LIMITS.topK.min;
-const MAX_TOP_K = SEARCH_LIMITS.topK.max;
-
 export default function Composer({
   kbId,
-  docsCount = 0,
-  docsProcessing = 0,
+  docs,
   onOpenDocs,
   onOpenDebug,
   settings,
@@ -71,33 +60,18 @@ export default function Composer({
   const uid = useId();
   const questionId = `${uid}-question`;
   const overLimitId = `${uid}-over-limit`;
-  const modeDescId = `${uid}-mode-desc`;
-  const topKNumberId = `${uid}-topk-number`;
-  const topKNoticeId = `${uid}-topk-notice`;
   const popoverId = `${uid}-settings-popover`;
 
   const textareaRef = useRef<HTMLTextAreaElement>(null);
-  const popoverWrapRef = useRef<HTMLDivElement>(null);
+  const triggerRef = useRef<HTMLButtonElement>(null);
   const composingRef = useRef(false);
 
-  const [topKText, setTopKText] = useState(() => String(settings.topK));
-  const [topKNotice, setTopKNotice] = useState<string | null>(null);
   const [popoverOpen, setPopoverOpen] = useState(false);
   const [inputFocused, setInputFocused] = useState(false);
 
   const trimmed = draft.trim();
   const trimmedLength = trimmed.length;
   const overLimit = trimmedLength > QUESTION_MAX_CHARS;
-
-  const modeOptions = useMemo(
-    () =>
-      RETRIEVAL_MODE_OPTIONS.map((mode) => ({
-        value: mode,
-        label: MODE_META[mode].label,
-        title: MODE_META[mode].description,
-      })),
-    [],
-  );
 
   const safeTopK = clampTopK(settings.topK);
 
@@ -113,84 +87,6 @@ export default function Composer({
     if (focusTick === 0) return;
     textareaRef.current?.focus();
   }, [focusTick]);
-
-  useEffect(() => {
-    if (!popoverOpen) return;
-    function handlePointerDown(event: MouseEvent) {
-      if (
-        popoverWrapRef.current &&
-        !popoverWrapRef.current.contains(event.target as Node)
-      ) {
-        setPopoverOpen(false);
-      }
-    }
-    function handleEsc(event: globalThis.KeyboardEvent) {
-      if (event.key === "Escape") setPopoverOpen(false);
-    }
-    document.addEventListener("mousedown", handlePointerDown);
-    document.addEventListener("keydown", handleEsc);
-    return () => {
-      document.removeEventListener("mousedown", handlePointerDown);
-      document.removeEventListener("keydown", handleEsc);
-    };
-  }, [popoverOpen]);
-
-  const parsedTopK = Number(topKText.trim());
-  const topKOutOfRange =
-    topKText.trim() === "" ||
-    !Number.isFinite(parsedTopK) ||
-    !Number.isInteger(parsedTopK) ||
-    parsedTopK < MIN_TOP_K ||
-    parsedTopK > MAX_TOP_K;
-
-  function handleRangeChange(value: number) {
-    const next = clampTopK(value);
-    setTopKText(String(next));
-    setTopKNotice(null);
-    onSettingsChange({ topK: next });
-  }
-
-  function handleTopKInputChange(raw: string) {
-    setTopKText(raw);
-    if (raw.trim() === "") {
-      setTopKNotice(`请输入 ${MIN_TOP_K}–${MAX_TOP_K} 的整数。`);
-      return;
-    }
-    const parsed = Number(raw);
-    if (!Number.isFinite(parsed)) {
-      setTopKNotice(`请输入 ${MIN_TOP_K}–${MAX_TOP_K} 的整数。`);
-      return;
-    }
-    const clamped = clampTopK(parsed);
-    onSettingsChange({ topK: clamped });
-    if (parsed !== clamped || String(clamped) !== raw.trim()) {
-      setTopKNotice(`范围 ${MIN_TOP_K}–${MAX_TOP_K}，将按 ${clamped} 处理。`);
-    } else {
-      setTopKNotice(null);
-    }
-  }
-
-  function handleTopKBlur() {
-    const raw = topKText.trim();
-    const parsed = Number(raw);
-    if (raw === "" || !Number.isFinite(parsed)) {
-      const fallback = clampTopK(settings.topK);
-      setTopKText(String(fallback));
-      setTopKNotice(null);
-      return;
-    }
-    const clamped = clampTopK(parsed);
-    setTopKText(String(clamped));
-    if (clamped !== settings.topK) onSettingsChange({ topK: clamped });
-    setTopKNotice(null);
-  }
-
-  function resolveTopK(): number {
-    const raw = topKText.trim();
-    const parsed = Number(raw);
-    if (raw !== "" && Number.isFinite(parsed)) return clampTopK(parsed);
-    return clampTopK(settings.topK);
-  }
 
   const disabled = sending || messagesLoading || !kbId || trimmedLength === 0 || overLimit;
   const disabledReason = !kbId
@@ -209,12 +105,7 @@ export default function Composer({
     if (sending || messagesLoading || !kbId) return;
     const question = draft.trim();
     if (!question || question.length > QUESTION_MAX_CHARS) return;
-    const effectiveTopK = resolveTopK();
-    setTopKText(String(effectiveTopK));
-    setTopKNotice(null);
-    setPopoverOpen(false);
-    if (effectiveTopK !== settings.topK) onSettingsChange({ topK: effectiveTopK });
-    onSubmit(question, effectiveTopK);
+    onSubmit(question, safeTopK);
   }
 
   function handleFormSubmit(event: FormEvent<HTMLFormElement>) {
@@ -235,47 +126,60 @@ export default function Composer({
     settings.allowBm25Fallback ||
     safeTopK !== SEARCH_LIMITS.topK.default;
 
+  const allReady = docs.completed === docs.total;
+  const docsStatus = docs.processing > 0
+    ? `${docs.processing} 篇处理中`
+    : docs.failed > 0
+      ? `${docs.failed} 篇失败`
+      : allReady ? "已就绪" : `${docs.completed} 篇已就绪`;
+
   return (
-    <form
-      className={`capsule-composer glass-glint ${inputFocused ? "is-focused" : ""}`}
-      onPointerMove={trackGlassGlint}
-      onSubmit={handleFormSubmit}
-      aria-label="提问与检索设置"
-      aria-busy={sending}
-    >
-      <label className="sr-only" htmlFor={questionId}>
-        向知识库提问
-      </label>
-      <textarea
-        id={questionId}
-        ref={textareaRef}
-        className={`capsule-composer__input ${overLimit ? "is-invalid" : ""}`}
-        value={draft}
-        onChange={(event) => onDraftChange(event.target.value)}
-        onKeyDown={handleKeyDown}
-        onFocus={() => setInputFocused(true)}
-        onBlur={() => setInputFocused(false)}
-        onCompositionStart={() => {
-          composingRef.current = true;
-        }}
-        onCompositionEnd={() => {
-          composingRef.current = false;
-        }}
-        placeholder="想问什么，我在呢…"
-        rows={1}
-        spellCheck={false}
-        aria-invalid={overLimit || undefined}
-        aria-describedby={overLimit ? overLimitId : undefined}
-      />
+    <>
+      <form
+        className={`capsule-composer glass-glint ${inputFocused ? "is-focused" : ""}`}
+        onPointerMove={trackGlassGlint}
+        onSubmit={handleFormSubmit}
+        aria-label="提问与检索设置"
+        aria-busy={sending}
+      >
+        <label className="sr-only" htmlFor={questionId}>
+          向知识库提问
+        </label>
+        <textarea
+          id={questionId}
+          ref={textareaRef}
+          className={`capsule-composer__input ${overLimit ? "is-invalid" : ""}`}
+          value={draft}
+          onChange={(event) => onDraftChange(event.target.value)}
+          onKeyDown={handleKeyDown}
+          onFocus={() => setInputFocused(true)}
+          onBlur={() => setInputFocused(false)}
+          onCompositionStart={() => {
+            composingRef.current = true;
+          }}
+          onCompositionEnd={() => {
+            composingRef.current = false;
+          }}
+          placeholder="输入问题，查看答案和原文出处…"
+          rows={1}
+          spellCheck={false}
+          aria-invalid={overLimit || undefined}
+          aria-describedby={overLimit ? overLimitId : undefined}
+        />
 
-      {overLimit ? (
-        <p className="field-error capsule-composer__error" id={overLimitId} role="alert">
-          已输入 {trimmedLength} 字，超出 {QUESTION_MAX_CHARS} 字上限。
-        </p>
-      ) : null}
+        {overLimit ? (
+          <p className="field-error capsule-composer__error" id={overLimitId} role="alert">
+            已输入 {trimmedLength} 字，超出 {QUESTION_MAX_CHARS} 字上限。
+          </p>
+        ) : null}
 
-      <div className="capsule-composer__bar">
-        <div className="capsule-composer__tools">
+        {trimmedLength > QUESTION_MAX_CHARS * 0.8 && !overLimit ? (
+          <span className="char-count" aria-hidden="true">
+            {trimmedLength}/{QUESTION_MAX_CHARS}
+          </span>
+        ) : null}
+
+        <div className="capsule-composer__bar">
           {onOpenDocs ? (
             <button
               type="button"
@@ -283,145 +187,62 @@ export default function Composer({
               onClick={onOpenDocs}
               title="上传、查看与管理知识库文档"
             >
-              <FolderIcon />
-              <span>文档 {docsCount}</span>
-              {docsProcessing > 0 ? <span className="mini-pulse" aria-hidden="true" /> : null}
-              <ChevronDownIcon className="capsule-tool__caret" />
+              {docs.total === 0 ? (
+                <>
+                  <UploadIcon />
+                  <span>上传首份文档</span>
+                </>
+              ) : (
+                <>
+                  <FolderIcon />
+                  <span>{docs.total} 篇文档</span>
+                  {docs.processing > 0 ? <span className="mini-pulse" aria-hidden="true" /> : null}
+                  <span className={`doc-status ${allReady ? "is-ready" : docs.failed ? "is-warning" : ""}`}>
+                    {docsStatus}
+                  </span>
+                </>
+              )}
             </button>
           ) : null}
 
-          {onOpenDebug ? (
+          <div className="capsule-composer__right">
             <button
-              type="button"
-              className="capsule-tool"
-              onClick={onOpenDebug}
-              title="打开仅检索调试抽屉（查看命中片段与分数）"
-            >
-              <SearchIcon />
-              <span>检索调试</span>
-            </button>
-          ) : null}
-        </div>
-
-        <div className="capsule-composer__right">
-          {trimmedLength > QUESTION_MAX_CHARS * 0.8 ? (
-            <span
-              className={`char-count ${overLimit ? "is-over" : ""}`}
-              aria-hidden="true"
-            >
-              {trimmedLength}/{QUESTION_MAX_CHARS}
-            </span>
-          ) : null}
-
-          <div className="popover-anchor" ref={popoverWrapRef}>
-            <button
+              ref={triggerRef}
               type="button"
               className={`capsule-mode-trigger ${popoverOpen ? "is-open" : ""}`}
+              aria-haspopup="dialog"
               aria-expanded={popoverOpen}
-              aria-controls={popoverId}
-              onClick={() => setPopoverOpen((open) => !open)}
-              title="液态检索设置（模式 / Top K / Query rewrite / BM25 回退）"
+              aria-controls={popoverOpen ? popoverId : undefined}
+              onClick={() => setPopoverOpen(true)}
+              title="切换检索模式或打开高级设置"
             >
-              <span>{MODE_META[settings.mode].label}</span>
+              <span>{MODE_META[settings.mode].name}</span>
               {hasCustomFlags ? <span className="capsule-mode-trigger__dot" aria-hidden="true" /> : null}
               <ChevronDownIcon className="capsule-tool__caret" />
             </button>
 
-            {popoverOpen ? (
-              <div
-                id={popoverId}
-                className="settings-popover glass-glint"
-                onPointerMove={trackGlassGlint}
-                role="dialog"
-                aria-label="检索参数设置"
-              >
-                <div className="mode-field" aria-describedby={modeDescId}>
-                  <span className="popover-label">检索模式</span>
-                  <LiquidDropletNav<RetrievalMode>
-                    ariaLabel="检索模式切换"
-                    options={modeOptions}
-                    value={settings.mode}
-                    onChange={(mode) => onSettingsChange({ mode })}
-                  />
-                  <p className="mode-desc" id={modeDescId}>
-                    {MODE_META[settings.mode].description}
-                  </p>
-                </div>
-
-                <div className="topk-field">
-                  <div className="topk-head">
-                    <label className="popover-label" htmlFor={topKNumberId}>
-                      召回数量 Top K
-                    </label>
-                    <span className="field-hint">
-                      {MIN_TOP_K}–{MAX_TOP_K}
-                    </span>
-                  </div>
-                  <div className="topk-controls">
-                    <LiquidSlider
-                      min={MIN_TOP_K}
-                      max={MAX_TOP_K}
-                      step={1}
-                      value={safeTopK}
-                      onChange={handleRangeChange}
-                      ariaLabel={`Top K 滑块（${MIN_TOP_K}–${MAX_TOP_K}）`}
-                    />
-                    <input
-                      id={topKNumberId}
-                      className="topk-number"
-                      type="number"
-                      inputMode="numeric"
-                      min={MIN_TOP_K}
-                      max={MAX_TOP_K}
-                      step={1}
-                      value={topKText}
-                      onChange={(event) => handleTopKInputChange(event.target.value)}
-                      onBlur={handleTopKBlur}
-                      aria-invalid={topKOutOfRange || undefined}
-                      aria-describedby={topKNotice ? topKNoticeId : undefined}
-                    />
-                  </div>
-                  {topKNotice ? (
-                    <p className="field-warn" id={topKNoticeId} role="status">
-                      {topKNotice}
-                    </p>
-                  ) : null}
-                </div>
-
-                <div className="popover-switches">
-                  <LiquidToggle
-                    checked={settings.rewriteEnabled}
-                    onChange={(rewriteEnabled) =>
-                      onSettingsChange({ rewriteEnabled })
-                    }
-                    title="Query rewrite"
-                    description="结合对话上下文改写检索词"
-                  />
-
-                  <LiquidToggle
-                    checked={settings.allowBm25Fallback}
-                    onChange={(allowBm25Fallback) =>
-                      onSettingsChange({ allowBm25Fallback })
-                    }
-                    title="模型不匹配回退 BM25"
-                    description="向量模型不一致时改用关键词检索"
-                  />
-                </div>
-              </div>
-            ) : null}
+            <button
+              type="submit"
+              className="capsule-send-btn"
+              disabled={disabled}
+              aria-label={sending ? "正在生成回答" : "发送提问"}
+              title={disabledReason}
+            >
+              {sending ? <Spinner size="sm" /> : <SendIcon />}
+            </button>
           </div>
-
-          <button
-            type="submit"
-            className="capsule-send-btn"
-            disabled={disabled}
-            aria-label={sending ? "正在生成回答" : "发送提问"}
-            title={disabledReason}
-          >
-            {sending ? <Spinner size="sm" /> : <SendIcon />}
-          </button>
         </div>
-      </div>
-    </form>
+      </form>
+      {popoverOpen ? (
+        <RetrievalSettings
+          id={popoverId}
+          triggerRef={triggerRef}
+          settings={settings}
+          onSettingsChange={onSettingsChange}
+          onOpenDebug={onOpenDebug}
+          onClose={() => setPopoverOpen(false)}
+        />
+      ) : null}
+    </>
   );
 }

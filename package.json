@@ -9,11 +9,16 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
+    "build:mac": "bash macos/build.sh",
+    "package:mac": "bash macos/build.sh --installer",
+    "test:mac": "node macos/smoke.mjs",
+    "test:pkg": "node macos/smoke.mjs --installer",
     "start": "next start",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "test:watch": "vitest",
     "e2e": "tsx scripts/e2e.ts",
+    "eval:tokens": "node --env-file-if-exists=.env --import tsx scripts/eval-tokens.ts",
     "reindex": "tsx scripts/reindex.ts"
   },
   "dependencies": {

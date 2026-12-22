@@ -499,14 +499,14 @@ export const GLASS_PRESETS: Record<GlassPresetId, GlassPresetValues> = {
   },
   balanced: {
     glassOpacity: 48,
-    composerOpacity: 50,
-    chatBubbleOpacity: 54,
-    sidebarOpacity: 46,
-    modalOpacity: 68,
+    composerOpacity: 74,
+    chatBubbleOpacity: 88,
+    sidebarOpacity: 70,
+    modalOpacity: 96,
     controlsOpacity: 44,
-    backdropDimOpacity: 28,
+    backdropDimOpacity: 60,
     glassBlur: 28,
-    glassBorderOpacity: 56,
+    glassBorderOpacity: 22,
   },
   frosted: {
     glassOpacity: 72,
@@ -584,23 +584,23 @@ export function getBackdropVariantMeta(
 export interface AppearanceSettings {
   /** 全局玻璃不透明度基准（0–100，默认 48） */
   glassOpacity: number;
-  /** 对话输入框不透明度（0–100，默认 50） */
+  /** 对话输入框不透明度（0–100，默认 74） */
   composerOpacity: number;
-  /** 对话消息气泡不透明度（0–100，默认 54）：AI 回答卡与用户气泡 */
+  /** 对话消息气泡不透明度（0–100，默认 88）：AI 回答卡与用户气泡 */
   chatBubbleOpacity: number;
-  /** 左侧边栏不透明度（0–100，默认 46） */
+  /** 左侧边栏不透明度（0–100，默认 70） */
   sidebarOpacity: number;
-  /** 弹窗、滑出抽屉与浮层菜单不透明度（10–100，默认 68） */
+  /** 弹窗、滑出抽屉与浮层菜单不透明度（10–100，默认 96） */
   modalOpacity: number;
   /** 顶栏与悬浮胶囊控件不透明度（0–100，默认 44） */
   controlsOpacity: number;
-  /** 动态背景暗角与弹窗遮罩深度（0–85，默认 28） */
+  /** 动态背景压暗与弹窗遮罩深度（0–85，默认 60） */
   backdropDimOpacity: number;
   /** 毛玻璃模糊半径（px，0–48，默认 28） */
   glassBlur: number;
-  /** 玻璃亮边与边框强度（0–100，默认 56） */
+  /** 玻璃亮边与边框强度（0–100，默认 22） */
   glassBorderOpacity: number;
-  /** 动态背景流速（0–200%，默认 100%） */
+  /** 动态背景流速（0–200%，默认 25%） */
   oceanSpeed: number;
   /** 当前动态背景主题 */
   backdropTheme: BackdropTheme;
@@ -620,7 +620,7 @@ export interface AppearanceSettings {
 
 export const DEFAULT_APPEARANCE: AppearanceSettings = {
   ...GLASS_PRESETS.balanced,
-  oceanSpeed: 100,
+  oceanSpeed: 25,
   backdropTheme: "ocean",
   backdropVariants: { ...DEFAULT_THEME_VARIANTS },
   refractionEnabled: true,
@@ -637,13 +637,21 @@ export function getActiveBackdropVariant(settings: AppearanceSettings): Backdrop
 /** 拖动全局玻璃不透明度滑块时，联动生成各分区协调的不透明度补丁 */
 export function buildSyncedOpacityPatch(globalOpacity: number): Partial<AppearanceSettings> {
   const base = clamp(globalOpacity, 0, 100, DEFAULT_APPEARANCE.glassOpacity);
+  // 以均衡预设为锚点，避免轻微拖动时各分区的不透明度突然跳变。
+  const preset = GLASS_PRESETS.balanced;
+  function scale(value: number, min = 0) {
+    const ratio = base / preset.glassOpacity;
+    return Math.round(base <= preset.glassOpacity
+      ? min + (value - min) * ratio
+      : value + (100 - value) * (base - preset.glassOpacity) / (100 - preset.glassOpacity));
+  }
   return {
     glassOpacity: base,
-    composerOpacity: clamp(base + 2, 0, 100, base),
-    chatBubbleOpacity: clamp(base + 6, 0, 100, base),
-    sidebarOpacity: clamp(base - 2, 0, 100, base),
-    modalOpacity: clamp(Math.round(base * 0.8 + 30), 10, 100, base),
-    controlsOpacity: clamp(base - 4, 0, 100, base),
+    composerOpacity: scale(preset.composerOpacity),
+    chatBubbleOpacity: scale(preset.chatBubbleOpacity),
+    sidebarOpacity: scale(preset.sidebarOpacity),
+    modalOpacity: scale(preset.modalOpacity, 10),
+    controlsOpacity: scale(preset.controlsOpacity),
   };
 }
 
@@ -665,7 +673,20 @@ export function loadAppearance(): AppearanceSettings {
     if (!raw) return DEFAULT_APPEARANCE;
     const parsed = JSON.parse(raw) as Partial<AppearanceSettings> & {
       oceanPalette?: unknown;
+      version?: number;
     };
+
+    // 只迁移完整的旧默认外观。用户自行调过任一数值时保留整套参数。
+    if (
+      !parsed.version &&
+      parsed.glassOpacity === 48 && parsed.composerOpacity === 50 &&
+      parsed.chatBubbleOpacity === 54 && parsed.sidebarOpacity === 46 &&
+      parsed.modalOpacity === 68 && parsed.controlsOpacity === 44 &&
+      parsed.backdropDimOpacity === 28 && parsed.glassBlur === 28 &&
+      parsed.glassBorderOpacity === 56 && parsed.oceanSpeed === 100
+    ) {
+      Object.assign(parsed, GLASS_PRESETS.balanced, { oceanSpeed: DEFAULT_APPEARANCE.oceanSpeed });
+    }
 
     const backdropVariants: Record<BackdropTheme, BackdropVariant> = {
       ...DEFAULT_THEME_VARIANTS,
@@ -769,7 +790,7 @@ export function loadAppearance(): AppearanceSettings {
 export function saveAppearance(settings: AppearanceSettings): void {
   if (typeof window === "undefined") return;
   try {
-    window.localStorage.setItem(STORAGE_KEY, JSON.stringify(settings));
+    window.localStorage.setItem(STORAGE_KEY, JSON.stringify({ ...settings, version: 2 }));
   } catch {
     // 忽略存储不可用。
   }
@@ -806,24 +827,19 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
 
   // 通用 alpha 令牌（保持向后兼容）
   const surfaceAlpha = 0.02 + globalF * 0.34;
-  const cardAlpha = 0.04 + bubbleF * 0.88;
-  const modalAlpha = 0.14 + modalF * 0.82;
-  const sidebarAlpha = 0.02 + sidebarF * 0.86;
-  const composerAlpha = 0.03 + composerF * 0.88;
   const controlsAlpha = 0.02 + controlsF * 0.72;
-  const userBubbleAlpha = 0.06 + bubbleF * 0.72;
   const innerCardAlpha = isLight
     ? 0.25 + modalF * 0.55
     : 0.03 + modalF * 0.12;
 
   root.style.setProperty("--glass-surface-alpha", surfaceAlpha.toFixed(3));
-  root.style.setProperty("--glass-card-alpha", cardAlpha.toFixed(3));
-  root.style.setProperty("--glass-modal-alpha", modalAlpha.toFixed(3));
-  root.style.setProperty("--glass-sidebar-alpha", sidebarAlpha.toFixed(3));
-  root.style.setProperty("--glass-composer-alpha", composerAlpha.toFixed(3));
+  root.style.setProperty("--glass-card-alpha", bubbleF.toFixed(3));
+  root.style.setProperty("--glass-modal-alpha", modalF.toFixed(3));
+  root.style.setProperty("--glass-sidebar-alpha", sidebarF.toFixed(3));
+  root.style.setProperty("--glass-composer-alpha", composerF.toFixed(3));
   root.style.setProperty("--glass-controls-alpha", controlsAlpha.toFixed(3));
-  root.style.setProperty("--glass-bubble-alpha", cardAlpha.toFixed(3));
-  root.style.setProperty("--glass-user-bubble-alpha", userBubbleAlpha.toFixed(3));
+  root.style.setProperty("--glass-bubble-alpha", bubbleF.toFixed(3));
+  root.style.setProperty("--glass-user-bubble-alpha", bubbleF.toFixed(3));
 
   // 模糊半径（支持 0px 纯透水晶）
   const blurPx = settings.glassBlur;
@@ -832,8 +848,8 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
   root.style.setProperty("--glass-blur-deep-px", `${blurDeepPx}px`);
 
   // 背景压暗与遮罩深度
-  const vignetteEdge = Math.min(0.92, 0.1 + dimF * 0.85);
-  const vignetteCenter = Math.min(0.75, dimF * 0.45);
+  const vignetteEdge = dimF;
+  const vignetteCenter = Math.min(1, dimF * 1.55);
   const scrimAlpha = Math.min(0.88, 0.12 + dimF * 0.78);
   root.style.setProperty("--backdrop-vignette-center", vignetteCenter.toFixed(3));
   root.style.setProperty("--backdrop-vignette-edge", vignetteEdge.toFixed(3));
@@ -867,7 +883,7 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
     "--glass-sidebar-bg",
     isLight
       ? `linear-gradient(155deg, rgb(255 255 255 / ${(0.2 + sidebarF * 0.72).toFixed(3)}) 0%, rgb(238 246 254 / ${(0.16 + sidebarF * 0.72).toFixed(3)}) 100%)`
-      : `linear-gradient(155deg, rgb(${hiRgb} / ${(0.015 + sidebarF * 0.14).toFixed(3)}) 0%, rgb(${cardRgb} / ${(sidebarAlpha * 0.82).toFixed(3)}) 48%, rgb(${cardDarkRgb} / ${(sidebarAlpha * 0.9).toFixed(3)}) 100%)`,
+      : `linear-gradient(165deg, rgb(${cardRgb} / var(--glass-sidebar-alpha)), rgb(${cardDarkRgb} / var(--glass-sidebar-alpha)))`,
   );
 
   // 3) 对话输入框专用玻璃 (--glass-composer-bg)
@@ -875,7 +891,7 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
     "--glass-composer-bg",
     isLight
       ? `linear-gradient(140deg, rgb(255 255 255 / ${(0.26 + composerF * 0.68).toFixed(3)}) 0%, rgb(241 248 255 / ${(0.2 + composerF * 0.68).toFixed(3)}) 100%)`
-      : `linear-gradient(140deg, rgb(${hiRgb} / ${(0.02 + composerF * 0.16).toFixed(3)}) 0%, rgb(${cardRgb} / ${(composerAlpha * 0.86).toFixed(3)}) 52%, rgb(${g.tintRgb} / ${(0.02 + composerF * 0.18).toFixed(3)}) 100%)`,
+      : `linear-gradient(133deg, rgb(${g.tintRgb} / ${(composerF * 0.19).toFixed(3)}), rgb(${g.tintRgb} / ${(composerF * 0.04).toFixed(3)}) 65%, rgb(${g.tintRgb} / ${(composerF * 0.08).toFixed(3)})), rgb(${cardAltRgb} / var(--glass-composer-alpha))`,
   );
 
   // 4) AI 对话消息气泡 (--glass-assistant-bubble-bg)
@@ -883,7 +899,7 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
     "--glass-assistant-bubble-bg",
     isLight
       ? `linear-gradient(145deg, rgb(255 255 255 / ${(0.28 + bubbleF * 0.68).toFixed(3)}) 0%, rgb(242 248 255 / ${(0.24 + bubbleF * 0.68).toFixed(3)}) 100%)`
-      : `linear-gradient(145deg, rgb(${cardRgb} / ${cardAlpha.toFixed(3)}) 0%, rgb(${cardDarkRgb} / ${(cardAlpha * 0.92).toFixed(3)}) 55%, rgb(${cardAltRgb} / ${cardAlpha.toFixed(3)}) 100%)`,
+      : `linear-gradient(145deg, rgb(${cardRgb} / ${bubbleF.toFixed(3)}) 0%, rgb(${cardDarkRgb} / ${bubbleF.toFixed(3)}) 55%, rgb(${cardAltRgb} / ${bubbleF.toFixed(3)}) 100%)`,
   );
 
   // 5) 用户对话消息气泡 (--glass-user-bubble-bg)
@@ -891,7 +907,7 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
     "--glass-user-bubble-bg",
     isLight
       ? `linear-gradient(135deg, rgb(${g.accentRgb.replaceAll(",", "")} / ${(0.18 + bubbleF * 0.34).toFixed(3)}) 0%, rgb(235 245 255 / ${(0.34 + bubbleF * 0.56).toFixed(3)}) 100%)`
-      : `linear-gradient(135deg, rgb(${g.tintRgb} / ${(0.06 + bubbleF * 0.34).toFixed(3)}) 0%, rgb(${cardAltRgb} / ${userBubbleAlpha.toFixed(3)}) 100%)`,
+      : `linear-gradient(135deg, rgb(${g.tintRgb} / ${(bubbleF * 0.17).toFixed(3)}), rgb(${g.tintRgb} / ${(bubbleF * 0.09).toFixed(3)})), rgb(${cardAltRgb} / var(--glass-user-bubble-alpha))`,
   );
 
   // 6) 顶栏与悬浮胶囊控件 (--glass-controls-bg)
@@ -905,13 +921,13 @@ export function applyAppearanceToDocument(settings: AppearanceSettings): void {
   // 7) 抽屉与强对比卡片 (--glass-bg-strong)
   root.style.setProperty(
     "--glass-bg-strong",
-    `linear-gradient(140deg, rgb(${cardRgb} / ${modalAlpha.toFixed(3)}) 0%, rgb(${cardDarkRgb} / ${(modalAlpha * 0.94).toFixed(3)}) 52%, rgb(${cardAltRgb} / ${modalAlpha.toFixed(3)}) 100%)`,
+    `linear-gradient(140deg, rgb(${cardRgb} / ${modalF.toFixed(3)}) 0%, rgb(${cardDarkRgb} / ${modalF.toFixed(3)}) 52%, rgb(${cardAltRgb} / ${modalF.toFixed(3)}) 100%)`,
   );
 
   // 8) 弹窗与浮层菜单 (--glass-bg-popover)
   root.style.setProperty(
     "--glass-bg-popover",
-    `linear-gradient(140deg, rgb(${cardRgb} / ${modalAlpha.toFixed(3)}) 0%, rgb(${cardDarkRgb} / ${(modalAlpha * 0.96).toFixed(3)}) 100%)`,
+    `linear-gradient(140deg, rgb(${cardRgb} / ${modalF.toFixed(3)}) 0%, rgb(${cardDarkRgb} / ${modalF.toFixed(3)}) 100%)`,
   );
 
   // 9) 弹窗/抽屉内部子卡片 (--glass-inner-card-bg)

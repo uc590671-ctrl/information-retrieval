@@ -9,6 +9,7 @@
 
 import { useEffect, useRef } from "react";
 import {
+  DEFAULT_APPEARANCE,
   getBackdropVariantMeta,
   type BackdropTheme,
   type BackdropVariant,
@@ -493,7 +494,7 @@ function variantToIndex(variant: BackdropVariant): number {
 }
 
 export default function OceanBackdrop({
-  speed = 100,
+  speed = DEFAULT_APPEARANCE.oceanSpeed,
   theme = "ocean",
   variant = "v1",
 }: {
@@ -681,7 +682,11 @@ export default function OceanBackdrop({
       <canvas ref={canvasRef} className="ocean-canvas" />
       <div
         className="ocean-fallback-waves"
-        style={{ background: variantMeta.previewGradient }}
+        style={{
+          background: variantMeta.previewGradient,
+          animationDuration: `${2400 / Math.max(1, speed)}s`,
+          animationPlayState: speed === 0 ? "paused" : "running",
+        }}
       />
       <div className="ocean-vignette" />
 

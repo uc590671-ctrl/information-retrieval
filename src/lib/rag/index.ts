@@ -2,6 +2,7 @@ export {
   filterAndDeduplicateHits,
   rerankHits,
   fitEvidenceToTokenBudget,
+  compactEvidence,
   buildEvidenceContext,
   type Reranker,
 } from "./evidence";

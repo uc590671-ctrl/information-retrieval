@@ -87,8 +87,8 @@ export async function searchKnowledgeBase(
   ctx: { requestId: string },
 ): Promise<SearchResponse> {
   const startedAt = Date.now();
-  const runtime = getRuntimeContext();
-  const config = runtime.config;
+  const deps = getRuntimeContext(knowledgeBaseId);
+  const config = deps.config;
 
   const kb = getKnowledgeBase(knowledgeBaseId);
   if (!kb) {
@@ -112,7 +112,6 @@ export async function searchKnowledgeBase(
     config,
   );
 
-  const deps = { config, embedding: runtime.embedding, llm: runtime.llm };
   const history = normalized.conversationId
     ? loadConversationHistory(normalized.conversationId, knowledgeBaseId, config)
     : [];
@@ -120,12 +119,7 @@ export async function searchKnowledgeBase(
   const prepared = await prepareRetrievalQuery(
     query,
     history,
-    {
-      rewriteEnabled: normalized.rewriteEnabled,
-      maxQueryChars: config.rewrite.maxQueryChars,
-      maxHistoryMessages: config.rewrite.historyMessages,
-      historyTokenBudget: config.rewrite.historyTokenBudget,
-    },
+    { knowledgeBaseId, rewriteEnabled: normalized.rewriteEnabled },
     deps,
   );
 
@@ -180,7 +174,7 @@ export async function searchKnowledgeBase(
     rrfWeightDense: config.retrieval.rrfWeightDense,
     llmModel: deps.llm?.modelId() ?? null,
     embeddingModel: deps.embedding?.modelId() ?? null,
-    mockMode: runtime.modelStatus.mockMode,
+    mockMode: deps.modelStatus.mockMode,
     degraded,
     degradationReason,
     rerankStatus: "none",
@@ -194,7 +188,7 @@ export async function searchKnowledgeBase(
     hits: filtered.map(toSearchHitDTO),
     rewrite: buildRewriteInfo(normalized.rewriteEnabled, query, prepared),
     traceId: traceId ?? null,
-    mockMode: runtime.modelStatus.mockMode,
+    mockMode: deps.modelStatus.mockMode,
   };
 
   logTimedEvent("search_completed", startedAt, {
@@ -207,6 +201,7 @@ export async function searchKnowledgeBase(
     degraded,
     degradationReason,
     rewriteApplied: prepared.rewritten,
+    cacheHits: deps.queryCache?.hits,
     queryHash: queryHash(query),
     traceId,
   });

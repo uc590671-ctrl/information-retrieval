@@ -941,7 +941,7 @@ export default function Workspace({ modelStatus, uploadLimits }: WorkspaceProps)
         />
       ) : null}
 
-      <div className="sidebar-rail">
+      <div className="sidebar-rail" inert={!sidebarOpen}>
         <Sidebar
           kbs={kbs}
           kbState={kbListState}
@@ -1114,10 +1114,10 @@ export default function Workspace({ modelStatus, uploadLimits }: WorkspaceProps)
             />
 
             <aside
-              className={`slide-drawer glass-glint ${docsDrawerOpen ? "is-open" : ""}`}
-              onPointerMove={trackGlassGlint}
+              className={`slide-drawer ${docsDrawerOpen ? "is-open" : ""}`}
               aria-label="知识库文档管理"
               aria-hidden={!docsDrawerOpen}
+              inert={!docsDrawerOpen}
             >
               <DocumentsPanel
                 key={selectedKb.id}
@@ -1131,10 +1131,10 @@ export default function Workspace({ modelStatus, uploadLimits }: WorkspaceProps)
             </aside>
 
             <aside
-              className={`slide-drawer glass-glint ${debugDrawerOpen ? "is-open" : ""}`}
-              onPointerMove={trackGlassGlint}
+              className={`slide-drawer ${debugDrawerOpen ? "is-open" : ""}`}
               aria-label="检索调试"
               aria-hidden={!debugDrawerOpen}
+              inert={!debugDrawerOpen}
             >
               <SearchDebugPanel
                 kbId={selectedKb.id}

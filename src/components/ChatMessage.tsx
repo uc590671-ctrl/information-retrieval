@@ -10,7 +10,7 @@ import {
   degradationLabel,
   formatFullDateTime,
   isLikelyRetryableCode,
-  modeLabel,
+  MODE_META,
   parseAnswerSegments,
   NO_EVIDENCE_ANSWER_TEXT,
 } from "./format";
@@ -19,11 +19,11 @@ import {
   CheckIcon,
   ChevronDownIcon,
   CopyIcon,
+  FileTextIcon,
   InfoIcon,
   LogoIcon,
   RetryIcon,
 } from "./icons";
-import { trackGlassGlint } from "./LiquidControls";
 
 export interface ChatMessageProps {
   message: ConversationMessageDTO;
@@ -65,9 +65,7 @@ export function UserMessageCard({
       aria-label="你的消息"
       title={createdAt ? formatFullDateTime(createdAt) : undefined}
     >
-      <div className="user-bubble glass-glint" onPointerMove={trackGlassGlint}>
-        {content}
-      </div>
+      <div className="user-bubble">{content}</div>
     </article>
   );
 }
@@ -88,10 +86,7 @@ export function ChatMessage({
       <span className="assistant-mark" aria-hidden="true">
         <LogoIcon />
       </span>
-      <div
-        className="assistant-body liquid-dialog-card glass-glint"
-        onPointerMove={trackGlassGlint}
-      >
+      <div className="assistant-body liquid-dialog-card">
         {message.status === "failed" ? (
           <div className="failed-card">
             <FailedAnswerView
@@ -141,27 +136,23 @@ function AssistantAnswerView({ message }: { message: ConversationMessageDTO }) {
     return map;
   }, [citations]);
 
-  const cardRefs = useRef<Record<string, HTMLLIElement | null>>({});
-  const [citationsOpen, setCitationsOpen] = useState(false);
+  const activeCardRef = useRef<HTMLLIElement>(null);
   const [activeCitationId, setActiveCitationId] = useState<string | null>(null);
-  const [scrollNonce, setScrollNonce] = useState(0);
+  const citationsOpen = activeCitationId !== null;
 
-  useEffect(() => {
-    if (!activeCitationId || !citationsOpen) return;
-    const timer = window.setTimeout(() => {
-      const element = cardRefs.current[activeCitationId];
-      if (!element) return;
-      element.scrollIntoView?.({ behavior: "smooth", block: "nearest" });
-      element.focus({ preventScroll: true });
-    }, 80);
-    return () => window.clearTimeout(timer);
-  }, [activeCitationId, citationsOpen, scrollNonce]);
+  function revealActiveCard() {
+    const element = activeCardRef.current;
+    if (!element) return;
+    element.focus({ preventScroll: true });
+    element.scrollIntoView({ block: "nearest" });
+  }
+
+  // 引用在最终高度下定位，避免只滚到展开动画中途的位置。
+  useEffect(revealActiveCard, [activeCitationId]);
 
   function focusCitation(citationId: string) {
-    if (!citationById.has(citationId)) return;
-    setCitationsOpen(true);
-    setActiveCitationId(citationId);
-    setScrollNonce((nonce) => nonce + 1);
+    if (activeCitationId === citationId) revealActiveCard();
+    else setActiveCitationId(citationId);
   }
 
   async function handleCopy() {
@@ -175,6 +166,10 @@ function AssistantAnswerView({ message }: { message: ConversationMessageDTO }) {
   }
 
   const hasText = content.trim().length > 0;
+  const previewSource = activeCitationId ? citationById.get(activeCitationId) : citations[0];
+  const previewLocation = previewSource && (previewSource.pageNumber ?? previewSource.pageStart ?? previewSource.pageEnd) != null
+    ? citationLocationText(previewSource)
+    : null;
 
   return (
     <div className="assistant-answer">
@@ -196,6 +191,7 @@ function AssistantAnswerView({ message }: { message: ConversationMessageDTO }) {
                 onClick={() => focusCitation(segment.citationId)}
                 aria-label={`查看引用 ${segment.citationId}${citation ? `：${citation.filename}` : ""}`}
                 title={citation ? `${citation.filename} · ${citationLocationText(citation)}` : "点击查看引用原文"}
+                aria-controls={citationsPanelId}
                 aria-pressed={active}
               >
                 {segment.citationId}
@@ -213,14 +209,20 @@ function AssistantAnswerView({ message }: { message: ConversationMessageDTO }) {
       ) : null}
 
       <div className="answer-meta-bar">
-        {citations.length > 0 ? (
+        {previewSource ? (
           <button
             type="button"
             className={`meta-pill meta-pill--interactive ${citationsOpen ? "is-open" : ""}`}
             aria-expanded={citationsOpen}
             aria-controls={citationsPanelId}
-            onClick={() => setCitationsOpen((open) => !open)}
+            title={previewSource.filename}
+            onClick={() => setActiveCitationId(citationsOpen ? null : previewSource.citationId)}
           >
+            <FileTextIcon />
+            <span className="source-preview">
+              {previewSource.filename}
+            </span>
+            {previewLocation ? <span>· {previewLocation}</span> : null}
             <span>引用来源 {citations.length}</span>
             <ChevronDownIcon className="meta-pill__chevron" />
           </button>
@@ -235,7 +237,7 @@ function AssistantAnswerView({ message }: { message: ConversationMessageDTO }) {
             className="meta-pill meta-pill--muted"
             title={`检索词：${retrieval.queryUsed || "—"}${retrieval.traceId ? `\nTrace ID：${retrieval.traceId}` : ""}`}
           >
-            {modeLabel(retrieval.mode)} · {retrieval.hitCount} 条
+            {MODE_META[retrieval.mode]?.name ?? retrieval.mode} · {retrieval.hitCount} 条
           </span>
         ) : null}
 
@@ -274,41 +276,33 @@ function AssistantAnswerView({ message }: { message: ConversationMessageDTO }) {
       ) : null}
 
       {citations.length > 0 ? (
-        <div
-          id={citationsPanelId}
-          className={`accordion-collapse ${citationsOpen ? "is-open" : ""}`}
-          aria-hidden={!citationsOpen}
-        >
-          <div className="accordion-collapse__inner">
-            <ol className="citation-list">
-              {citations.map((citation, index) => {
-                const active = activeCitationId === citation.citationId;
-                return (
-                  <li
-                    key={`${citation.citationId}-${index}-${active ? scrollNonce : 0}`}
-                    ref={(element) => {
-                      cardRefs.current[citation.citationId] = element;
-                    }}
-                    tabIndex={citationsOpen ? -1 : undefined}
-                    className={`citation-card ${active ? "is-active is-pulse" : ""}`}
-                    aria-label={`引用 ${citation.citationId}`}
-                  >
-                    <div className="citation-card__head">
-                      <span className="citation-id">{citation.citationId}</span>
-                      <span className="citation-card__filename">{citation.filename}</span>
-                      <span className="citation-card__location">
-                        {citationLocationText(citation)}
-                      </span>
-                    </div>
-                    <blockquote className="citation-card__quote">
-                      <span className="sr-only">原文摘录：</span>
-                      {citation.quote}
-                    </blockquote>
-                  </li>
-                );
-              })}
-            </ol>
-          </div>
+        <div id={citationsPanelId} hidden={!citationsOpen}>
+          <ol className="citation-list">
+            {citations.map((citation, index) => {
+              const active = activeCitationId === citation.citationId;
+              return (
+                <li
+                  key={`${citation.citationId}-${index}`}
+                  ref={active ? activeCardRef : null}
+                  tabIndex={-1}
+                  className={`citation-card ${active ? "is-active" : ""}`}
+                  aria-label={`引用 ${citation.citationId}`}
+                >
+                  <div className="citation-card__head">
+                    <span className="citation-id">{citation.citationId}</span>
+                    <span className="citation-card__filename">{citation.filename}</span>
+                    <span className="citation-card__location">
+                      {citationLocationText(citation)}
+                    </span>
+                  </div>
+                  <blockquote className="citation-card__quote">
+                    <span className="sr-only">原文摘录：</span>
+                    {citation.quote}
+                  </blockquote>
+                </li>
+              );
+            })}
+          </ol>
         </div>
       ) : null}
     </div>

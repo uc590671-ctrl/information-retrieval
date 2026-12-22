@@ -134,6 +134,14 @@ export function countActiveChunksForDocument(documentId: string): number {
   return asNumber(raw?.c);
 }
 
+/** 空库不需要调用查询改写和 HyDE 模型，找到首个活动片段即可停止。 */
+export function hasActiveChunksForKb(knowledgeBaseId: string): boolean {
+  return !!row(
+    `SELECT 1 FROM chunks c ${activeFilterSql("c")} WHERE c.knowledge_base_id = ? LIMIT 1`,
+    knowledgeBaseId,
+  );
+}
+
 export function countActiveChunksForKb(knowledgeBaseId: string): number {
   const raw = row(
     `SELECT COUNT(*) AS c FROM chunks c ${activeFilterSql("c")} WHERE c.knowledge_base_id = ?`,

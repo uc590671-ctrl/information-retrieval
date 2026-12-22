@@ -152,7 +152,8 @@ export function mergeEnvFileText(
 }
 
 export function modelSettingsEnvPath(): string {
-  return path.resolve(process.cwd(), ".env");
+  // 桌面版的工作目录是只读应用包，配置仍与原项目共用。
+  return path.resolve(process.env.DOC_RAG_PROJECT_DIR || process.cwd(), ".env");
 }
 
 function validateRealProvider(

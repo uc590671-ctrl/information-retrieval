@@ -2,19 +2,16 @@
 
 "use client";
 
-import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   ConversationMessageDTO,
   KnowledgeBaseDTO,
 } from "@/lib/api/contracts";
-import type { RetrievalMode } from "@/lib/domain/types";
 import type { ApiErrorInfo } from "./api";
 import Composer from "./Composer";
 import { ChatMessage, UserMessageCard } from "./ChatMessage";
 import {
-  MODE_META,
   precedingUserQuestion,
-  RETRIEVAL_MODE_OPTIONS,
   warningLabel,
   type ChatSettings,
   type DocMeta,
@@ -22,11 +19,12 @@ import {
 } from "./format";
 import {
   ArrowDownIcon,
-  FolderIcon,
+  AlignLeftIcon,
+  ListOrderedIcon,
+  NetworkIcon,
   InfoIcon,
   LogoIcon,
 } from "./icons";
-import { LiquidDropletNav, trackGlassGlint } from "./LiquidControls";
 import { ErrorNotice, SkeletonBlock } from "./ui";
 
 export interface ChatPendingTurn {
@@ -69,9 +67,9 @@ export interface ChatPanelProps {
 }
 
 const EXAMPLE_QUESTIONS = [
-  "总结知识库的核心内容",
-  "梳理文档中的关键步骤",
-  "列出核心概念并附引用",
+  { label: "总结要点", question: "总结知识库的核心内容", Icon: AlignLeftIcon },
+  { label: "梳理步骤", question: "梳理文档中的关键步骤", Icon: ListOrderedIcon },
+  { label: "提取概念", question: "列出核心概念并附引用", Icon: NetworkIcon },
 ];
 
 function ChatSkeleton() {
@@ -212,25 +210,17 @@ export default function ChatPanel({
         ? "会话消息加载失败"
         : "";
 
-  const totalDocs = docsMeta ? docsMeta.total : kb.documentCount;
-  const completedDocs = docsMeta ? docsMeta.completed : kb.completedDocumentCount;
-  const processingDocs = docsMeta ? docsMeta.processing : 0;
-
-  const heroModeOptions = useMemo(
-    () =>
-      RETRIEVAL_MODE_OPTIONS.map((mode) => ({
-        value: mode,
-        label: MODE_META[mode].label,
-        title: MODE_META[mode].description,
-      })),
-    [],
-  );
+  const docs = docsMeta ?? {
+    total: kb.documentCount,
+    completed: kb.completedDocumentCount,
+    processing: 0,
+    failed: 0,
+  };
 
   const composerElement = (
     <Composer
       kbId={kb.id}
-      docsCount={totalDocs}
-      docsProcessing={processingDocs}
+      docs={docs}
       onOpenDocs={onOpenDocs}
       onOpenDebug={onOpenDebug}
       settings={settings}
@@ -244,80 +234,32 @@ export default function ChatPanel({
     />
   );
 
-  /* ---------------- 空对话：居中极简舞台（对标参考图） ---------------- */
   if (isEmptyState) {
     return (
       <section className="hero-stage" aria-label={`向 ${kb.name} 提问`}>
-        <div className="sr-only" role="status" aria-live="polite">
-          {liveStatus}
-        </div>
-
         <div className="hero-stage__center">
-          <h1 className="hero-stage__title">有什么想从「{kb.name}」了解的？</h1>
-
-          <div className="hero-stage__pills">
-            {statusCapsule}
-            {totalDocs === 0 ? (
-              <button
-                type="button"
-                className="status-capsule status-capsule--neutral"
-                onClick={onOpenDocs}
-              >
-                <FolderIcon />
-                <span>暂无文档，点击上传建立索引</span>
-              </button>
-            ) : processingDocs > 0 ? (
-              <button
-                type="button"
-                className="status-capsule status-capsule--neutral"
-                onClick={onOpenDocs}
-              >
-                <span className="mini-pulse" aria-hidden="true" />
-                <span>{processingDocs} 篇文档正在建立索引…</span>
-              </button>
-            ) : null}
-          </div>
-
+          <h1 className="hero-stage__title">向「{kb.name}」提问</h1>
+          <div className="hero-stage__pills">{statusCapsule}</div>
           <div className="hero-stage__composer">{composerElement}</div>
-
-          {/* 液态玻璃分段导航栏：液滴拉伸分裂与融合回弹 */}
-          <div className="hero-stage__liquid-nav">
-            <LiquidDropletNav<RetrievalMode>
-              ariaLabel="检索模式快速切换"
-              options={heroModeOptions}
-              value={settings.mode}
-              onChange={(mode) => onSettingsChange({ mode })}
-              className="liquid-nav--hero"
-            />
-          </div>
-
-          <div className="hero-stage__prompts" aria-label="快捷提问示例">
-            {EXAMPLE_QUESTIONS.map((question) => (
-              <button
-                key={question}
-                type="button"
-                className="prompt-pill glass-glint"
-                onPointerMove={trackGlassGlint}
-                onClick={() => onPickExample(question)}
-              >
-                {question}
-              </button>
-            ))}
-          </div>
+          {docs.total > 0 ? (
+            <div className="hero-stage__prompts" role="group" aria-label="快捷提问">
+              {EXAMPLE_QUESTIONS.map(({ label, question, Icon }) => (
+                <button
+                  key={label}
+                  type="button"
+                  className="prompt-action"
+                  title={question}
+                  onClick={() => onPickExample(question)}
+                >
+                  <Icon />
+                  {label}
+                </button>
+              ))}
+            </div>
+          ) : (
+            <p className="hero-stage__hint">上传 PDF、Word、TXT 或 Markdown 文档后即可检索</p>
+          )}
         </div>
-
-        {totalDocs > 0 ? (
-          <div className="hero-stage__bottom-pill">
-            <button
-              type="button"
-              className="bottom-kb-pill"
-              onClick={onOpenDocs}
-              title="点击查看或管理文档"
-            >
-              <span>{completedDocs}/{totalDocs} 篇文档已就绪</span>
-            </button>
-          </div>
-        ) : null}
       </section>
     );
   }
@@ -328,8 +270,6 @@ export default function ChatPanel({
       <div className="sr-only" role="status" aria-live="polite">
         {liveStatus}
       </div>
-
-      <div className="thread-top-fade" aria-hidden="true" />
 
       <div className="thread-viewport">
         <div
@@ -444,9 +384,9 @@ export default function ChatPanel({
                   <span className="assistant-mark is-thinking" aria-hidden="true">
                     <LogoIcon />
                   </span>
-                  <div className="assistant-body liquid-dialog-card liquid-dialog-card--pending glass-glint">
+                  <div className="assistant-body liquid-dialog-card liquid-dialog-card--pending">
                     <div className="thinking-line" role="status" aria-live="polite">
-                      <span className="thinking-shimmer">正在深海知识库中检索并生成回答…</span>
+                      <span className="thinking-shimmer">正在检索并生成回答…</span>
                     </div>
                   </div>
                 </article>

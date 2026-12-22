@@ -205,6 +205,11 @@ export interface EvidenceItem {
   pageEnd?: number;
   text: string;
   tokenCount: number;
+  /** 本页原文中当前连续片段的起点，用于验证切块重叠。 */
+  startOffset?: number;
+  /** 仅当首尾与已入选的证据逐字重复时标明其所在的本轮引用编号。 */
+  duplicatePrefixOf?: string;
+  duplicateSuffixOf?: string;
 }
 
 export interface Conversation {

@@ -1,4 +1,3 @@
-import { getConfig } from "@/lib/config";
 import { AppError, toAppError } from "@/lib/domain/errors";
 import { combineDegradationReasons } from "@/lib/domain/degradation";
 import { queryHash } from "@/lib/domain/ids";
@@ -6,7 +5,6 @@ import type {
   ChatMessage,
   Citation,
   MessageRetrievalMeta,
-  SearchHit,
 } from "@/lib/domain/types";
 import type { ChatRequest, ChatResponse } from "@/lib/api/contracts";
 import { getKnowledgeBase } from "@/lib/storage/knowledgeBaseRepo";
@@ -28,6 +26,7 @@ import {
 } from "@/lib/retrieval";
 import {
   buildCitationObjects,
+  compactEvidence,
   filterAndDeduplicateHits,
   fitEvidenceToTokenBudget,
   generateGroundedAnswer,
@@ -59,8 +58,8 @@ export async function answerQuestion(
   ctx: { requestId: string },
 ): Promise<ChatResponse> {
   const startedAt = Date.now();
-  const runtime = getRuntimeContext();
-  const config = runtime.config;
+  const deps = getRuntimeContext(knowledgeBaseId);
+  const config = deps.config;
   ensureWorker();
 
   const kb = getKnowledgeBase(knowledgeBaseId);
@@ -125,16 +124,10 @@ export async function answerQuestion(
 
   // 3) 之后的失败都记录为 failed assistant，不覆盖 user 消息、不写入半成品答案。
   try {
-    const deps = { config, embedding: runtime.embedding, llm: runtime.llm };
     const prepared = await prepareRetrievalQuery(
       question,
       history,
-      {
-        rewriteEnabled: normalized.rewriteEnabled,
-        maxQueryChars: config.rewrite.maxQueryChars,
-        maxHistoryMessages: config.rewrite.historyMessages,
-        historyTokenBudget: config.rewrite.historyTokenBudget,
-      },
+      { knowledgeBaseId, rewriteEnabled: normalized.rewriteEnabled },
       deps,
     );
 
@@ -160,6 +153,10 @@ export async function answerQuestion(
       .slice(0, normalized.topK)
       .map((hit, index) => ({ ...hit, rank: index + 1 }));
     const rewrite = buildRewriteInfo(normalized.rewriteEnabled, question, prepared);
+    const modeBudget =
+      config.rag.modeEvidenceTokenBudgets[normalized.mode] ?? config.rag.evidenceTokenBudget;
+    const fullEvidence = fitEvidenceToTokenBudget(filtered, modeBudget);
+    const evidence = compactEvidence(fullEvidence);
 
     const finalize = (args: {
       answer: string;
@@ -180,7 +177,7 @@ export async function answerQuestion(
         rrfWeightDense: config.retrieval.rrfWeightDense,
         llmModel: deps.llm?.modelId() ?? null,
         embeddingModel: deps.embedding?.modelId() ?? null,
-        mockMode: runtime.modelStatus.mockMode,
+        mockMode: deps.modelStatus.mockMode,
         degraded,
         degradationReason,
         citationChunkIds: args.citationChunkIds,
@@ -221,6 +218,11 @@ export async function answerQuestion(
         degraded,
         degradationReason,
         rewriteApplied: prepared.rewritten,
+        cacheHits: deps.queryCache?.hits,
+        evidenceO200k: {
+          selected: fullEvidence.reduce((sum, e) => sum + e.tokenCount, 0),
+          sent: evidence.reduce((sum, e) => sum + e.tokenCount, 0),
+        },
         queryHash: queryHash(question),
         traceId,
         warningCount: args.warnings.length,
@@ -234,7 +236,7 @@ export async function answerQuestion(
         rewrite,
         ...(args.warnings.length > 0 ? { warnings: args.warnings } : {}),
         traceId: traceId ?? null,
-        mockMode: runtime.modelStatus.mockMode,
+        mockMode: deps.modelStatus.mockMode,
       };
       return response;
     };
@@ -249,14 +251,7 @@ export async function answerQuestion(
       });
     }
 
-    // 5) token 预算内选择完整证据片段（不截断正文，支持按检索模式独立控制预算）。
-    const modeBudget =
-      config.rag.modeEvidenceTokenBudgets[normalized.mode] ??
-      config.rag.evidenceTokenBudget;
-    const evidence = fitEvidenceToTokenBudget(
-      filtered as SearchHit[],
-      modeBudget,
-    );
+    // 5) 预算不足以容纳完整证据。
     if (evidence.length === 0) {
       return finalize({
         answer: NO_EVIDENCE_ANSWER,

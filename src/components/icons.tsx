@@ -41,10 +41,10 @@ export function LogoIcon(props: IconProps) {
       {...props}
     >
       <defs>
-        <linearGradient id="brand-prism" x1="0" y1="0" x2="1" y2="1">
-          <stop offset="0%" stopColor="#5b7cfa" />
-          <stop offset="55%" stopColor="#8da4ff" />
-          <stop offset="100%" stopColor="#a98bff" />
+        <linearGradient id="brand-prism" x1=".2" y1="0" x2=".7" y2="1">
+          <stop offset="0%" stopColor="#d4f9ff" />
+          <stop offset="55%" stopColor="#86d8fc" />
+          <stop offset="100%" stopColor="#8d9bff" />
         </linearGradient>
       </defs>
       <path
@@ -85,6 +85,33 @@ export function DatabaseIcon(props: IconProps) {
     <Icon {...props}>
       <path d="M4.5 6.5A2.5 2.5 0 0 1 7 4h10a2.5 2.5 0 0 1 2.5 2.5v11A2.5 2.5 0 0 1 17 20H7a2.5 2.5 0 0 1-2.5-2.5v-11Z" />
       <path d="M8.5 8.5h7M8.5 12h7M8.5 15.5h4" />
+    </Icon>
+  );
+}
+
+export function AlignLeftIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M4 5h16M4 10h10M4 15h16M4 20h9" />
+    </Icon>
+  );
+}
+
+export function ListOrderedIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <path d="M10 7h11M10 17h11M3 5l1.5-1v6M3 10h3M3 15a1.6 1.6 0 0 1 3 1c0 1.2-3 2.4-3 4h3.5" />
+    </Icon>
+  );
+}
+
+export function NetworkIcon(props: IconProps) {
+  return (
+    <Icon {...props}>
+      <rect x="9" y="3" width="6" height="5" rx="1" />
+      <rect x="2" y="16" width="6" height="5" rx="1" />
+      <rect x="16" y="16" width="6" height="5" rx="1" />
+      <path d="M12 8v4M5 16v-4h14v4" />
     </Icon>
   );
 }

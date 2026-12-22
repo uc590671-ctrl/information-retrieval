@@ -78,10 +78,19 @@ export async function denseSearch(
   // 2) 先用 provider 声明的模型/维度做预检：明显不兼容时不必浪费一次 embedding 调用。
   assertActiveEmbeddingCompatibility(activeIndexInfo, queryModel, declaredDimensions);
 
-  // 3) 生成查询向量（超时/重试/错误映射由 provider 负责）。
-  let rawVector: number[];
+  // 只复用校验通过的向量。每次查询仍执行索引兼容性检查、扫描和活动版本过滤。
+  const embed = async () => {
+    const vector = validateEmbedding(await provider.embedQuery(text), declaredDimensions);
+    if (declaredDimensions === undefined) {
+      assertActiveEmbeddingCompatibility(activeIndexInfo, queryModel, vector.length);
+    }
+    return vector;
+  };
+  let queryVector: number[];
   try {
-    rawVector = await provider.embedQuery(text);
+    queryVector = deps.queryCache
+      ? await deps.queryCache.run("embedding", [queryModel, declaredDimensions, text], embed)
+      : await embed();
   } catch (error) {
     if (isAppError(error)) throw error;
     throw new AppError("EMBEDDING_FAILED", "Embedding 查询向量生成失败，请稍后重试。", {
@@ -90,38 +99,9 @@ export async function denseSearch(
       details: { operation: "embedQuery" },
     });
   }
-  let queryVector: number[];
-  try {
-    queryVector = validateEmbedding(rawVector);
-  } catch (error) {
-    if (isAppError(error)) throw error;
-    throw new AppError("EMBEDDING_FAILED", "Embedding 查询向量无效。", {
-      cause: error,
-      retryable: false,
-      details: { operation: "embedQuery" },
-    });
-  }
-
-  // 4) 用实际查询向量维度完成兼容性校验（覆盖 provider 未声明维度的情况）。
-  //    provider 声明了维度却返回了不同长度的向量 → 视为 embedding 服务错误，
-  //    不能带着错误维度去 searchVectors 静默得到空结果。
-  const actualDimensions = queryVector.length;
-  if (declaredDimensions !== undefined && declaredDimensions !== actualDimensions) {
-    throw new AppError(
-      "EMBEDDING_FAILED",
-      `Embedding 服务返回的查询向量维度（${actualDimensions}）与其声明维度（${declaredDimensions}）不一致，请检查 embedding 模型/维度配置。`,
-      {
-        retryable: false,
-        details: {
-          operation: "embedQuery",
-          declaredDimensions,
-          actualDimensions,
-        },
-      },
-    );
-  }
-  const queryDimensions = declaredDimensions ?? actualDimensions;
-  assertActiveEmbeddingCompatibility(activeIndexInfo, queryModel, queryDimensions);
+  // 等待模型时可能切换了活动版本。用最新的索引与实际维度校验，包括命中缓存的情况。
+  const queryDimensions = queryVector.length;
+  assertActiveEmbeddingCompatibility(listActiveEmbeddingInfo(knowledgeBaseId), queryModel, queryDimensions);
 
   // 5) 精确余弦扫描（存储层返回 similarity，越大越相关；调用方不转换距离）。
   let results: ReturnType<typeof searchVectors>;
